@@ -34,11 +34,12 @@ private:
     // empty until the engine has some. The camera is deliberately NOT here: it is sampled once
     // per rendered frame so it feels responsive at any refresh rate.
     void fixedUpdate(float step);
-    // Destroyed in reverse: renderer, material, sampler, texture, mesh, context, window
+    // Destroyed in reverse: renderer, material, sampler, texture, objects, meshes, context, window
     // (the material's descriptor set points at the texture + sampler, so it must die first)
     Window window;
     GraphicsContext context;
     Mesh mesh;
+    Mesh avocadoMesh;
     std::vector<RenderObject> objects;
     Texture texture;
     Sampler sampler;

@@ -1,6 +1,7 @@
 #pragma once
 #include "Buffer.hpp"
 #include "GraphicsContext.hpp"
+#include "ModelLoader.hpp"
 #include "Vertex.hpp"
 
 #include <cstdint>
@@ -12,6 +13,8 @@ public:
     Mesh(const GraphicsContext& context,
          const std::vector<Vertex>& vertices,
          const std::vector<uint32_t>& indices);
+    // Same thing, straight from a loaded model: Mesh(context, loadModel(path))
+    Mesh(const GraphicsContext& context, const MeshData& data);
 
     Mesh(const Mesh&)            = delete;
     Mesh& operator=(const Mesh&) = delete;

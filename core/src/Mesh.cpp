@@ -26,6 +26,9 @@ Mesh::Mesh(const GraphicsContext& context,
                                                    VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
 }
 
+Mesh::Mesh(const GraphicsContext& context, const MeshData& data)
+    : Mesh(context, data.vertices, data.indices) {}
+
 VkBuffer Mesh::vertexBufferHandle() const {
     return vertexBuffer->handle();
 }

@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <filesystem>
-#include <print>
 #include <vector>
 
 namespace {
@@ -32,14 +31,12 @@ App::App(int width, int height, const char* title)
     : window(width, height, title)
     , context(window, title)
     , mesh(context, QUAD_VERTICES, QUAD_INDICES)
+    , avocadoMesh(context, loadModel(std::filesystem::path(MODEL_DIR) / "avocado.glb"))
     , texture(context, std::filesystem::path(TEXTURE_DIR) / "uv_checker.png")
     // , texture(context, std::filesystem::path(TEXTURE_DIR) / "shiny-silver-fabric.jpg")
     , sampler(context)
     , material(context, texture, sampler)
     , renderer(context, window, material) {  // APP { ---------------------
-
-    const MeshData model = loadModel(std::filesystem::path(MODEL_DIR) / "avocado.glb");
-    std::println("avocado indices: {}, vertices: {}", model.indices.size(), model.vertices.size());
 
     // OBJECTS LIST
     objects.insert(
@@ -53,7 +50,11 @@ App::App(int width, int height, const char* title)
             {.mesh = &mesh, .model = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -1.0f, 0.0f))},
             // Object 4:
             {.mesh  = &mesh,
-             .model = glm::translate(glm::mat4(1.0), glm::vec3(3.0f, 0.0f, 0.0f))}  // Object 3
+             .model = glm::translate(glm::mat4(1.0), glm::vec3(3.0f, 0.0f, 0.0f))},
+            // Object 5: the avocado is only 0.06 units tall. Right to left: scale up, then move
+            {.mesh  = &avocadoMesh,
+             .model = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -0.3f, 0.0f))
+                    * glm::scale(glm::mat4(1.0f), glm::vec3(10.0f))}
     });
 
     // Restore the last run's speed/sensitivity (a missing file just gives the defaults)

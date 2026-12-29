@@ -60,7 +60,7 @@ App::App(int width, int height, const char* title)
 }
 
 void App::run() {
-    lastFrameTime = glfwGetTime(); // so the first dt isn't the whole startup time
+    lastFrameTime = glfwGetTime();  // so the first dt isn't the whole startup time
     while (!glfwWindowShouldClose(window.handle())) {
         {
             PROFILE_SCOPE("events");
@@ -104,9 +104,8 @@ void App::fixedUpdate(float) {}
 
 CameraUBO App::makeCamera() const {
     CameraUBO ubo{};
-    ubo.model = glm::mat4(1.0f); // quads stay where they are; the camera does the moving
-    ubo.view  = camera.viewMatrix();
-    ubo.proj  = glm::perspective(glm::radians(45.0f), renderer.aspectRatio(), 0.1f, 100.0f);
+    ubo.view = camera.viewMatrix();
+    ubo.proj = glm::perspective(glm::radians(45.0f), renderer.aspectRatio(), 0.1f, 100.0f);
     ubo.proj[1][1] *= -1.0f;  // GLM assumes OpenGl (Y up in clip space); Vulkans Y points down
     return ubo;
 }

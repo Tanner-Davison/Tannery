@@ -10,7 +10,7 @@ const glm::vec3 WORLD_UP(0.0f, 1.0f, 0.0f);
 // Stop just short of straight up/down, where forward and WORLD_UP would line up and the
 // "right" vector (their cross product) would collapse to zero
 const float MAX_PITCH = glm::radians(89.0f);
-} // namespace
+}  // namespace
 
 Camera::Camera(glm::vec3 pPosition, float pYaw, float pPitch)
     : position(pPosition)
@@ -34,7 +34,7 @@ void Camera::rotate(float pDeltaYaw, float pDeltaPitch) {
 }
 
 glm::vec3 Camera::forward() const {
-    return glm::vec3(std::cos(yaw) * std::cos(pitch),
-                     std::sin(pitch),
-                     std::sin(yaw) * std::cos(pitch));
+    return glm::vec3(std::cos(yaw) * std::cos(pitch),   // X= ground direction, shortened by tilt
+                     std::sin(pitch),                   // Y= height
+                     std::sin(yaw) * std::cos(pitch));  // Z = ground direction, shortened by tilt
 }

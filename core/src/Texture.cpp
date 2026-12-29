@@ -90,9 +90,25 @@ Texture::Texture(const GraphicsContext& pContext, const std::filesystem::path& p
             std::format("Failed to create texture image. VkError: {}", string_VkResult(res)));
     }
 
-    // 4. Upload: barrier -> vkCmdCopyBufferToImage -> barrier
+    // 4. Upload level 0, then build each smaller level from the one before it
+    //
+    // Think of each mip level as a sheet of paper (8x8 texture: sheets 0, 1, 2, 3).
+    // Sheet 0 gets the picture; every other sheet is a half-size copy of the sheet before:
+    //     sheet 0 (8x8) -> sheet 1 (4x4) -> sheet 2 (2x2) -> sheet 3 (1x1)
+    //
+    // Each sheet wears a note (its layout) saying what it is ready for:
+    //     WRITE to me   = TRANSFER_DST
+    //     COPY from me  = TRANSFER_SRC
+    //     DONE          = SHADER_READ_ONLY (shaders can sample it)
+    //
+    // A barrier does two jobs:
+    //     1. swaps the note:  oldLayout -> newLayout
+    //     2. makes the GPU wait:  srcAccessMask = what must FINISH first
+    //                             dstAccessMask = what has to WAIT for it
     pContext.immediateSubmit([&](VkCommandBuffer cmd) {
         // A: UNDEFINED -> TRANSFER_DST, so the copy is allowed to write into the image
+        // Every sheet starts out blank with a WRITE note. UNDEFINED means "I don't care what was
+        // in there", which is only safe because there is no picture to lose yet.
         VkImageMemoryBarrier toTransfer{};
         toTransfer.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
         toTransfer.oldLayout           = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -117,6 +133,7 @@ Texture::Texture(const GraphicsContext& pContext, const std::filesystem::path& p
                              &toTransfer);
 
         // Copy: flat staging bytes -> the image's tiled memory
+        // Only sheet 0 gets a picture here; the loop below fills in the rest
         VkBufferImageCopy region{};
         region.bufferOffset      = 0;
         region.bufferRowLength   = 0;  // 0 = rows tightly packed (stb's output)
@@ -145,13 +162,20 @@ Texture::Texture(const GraphicsContext& pContext, const std::filesystem::path& p
         barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.image               = image;
 
+        // Each pass makes one half-size copy: i-1 is the sheet we copy FROM, i the one we copy INTO
+        //     i = 1:  sheet 0 -> sheet 1, then sheet 0 is DONE
+        //     i = 2:  sheet 1 -> sheet 2, then sheet 1 is DONE
+        //     i = 3:  sheet 2 -> sheet 3, then sheet 2 is DONE
+        // Two sheets need different notes at the same time (one COPY, one WRITE)
+        // so each barrier names a single level instead of the whole image.
         for (uint32_t i = 1; i < mipLevels; i++) {
-            // 1. Level i-1 is finished: switch it from write target to read source
+            // 1. Level i-1 is finished: switch it from write target to read source (WRITE -> COPY)
+            // oldLayout must be the note it really wears; UNDEFINED could discard the picture
             barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, i - 1, 1, 0, 1};
-            barrier.oldLayout        = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;  // keeps pixels
-            barrier.newLayout        = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-            barrier.srcAccessMask    = VK_ACCESS_TRANSFER_WRITE_BIT;  // the copy/blit wrote it
-            barrier.dstAccessMask    = VK_ACCESS_TRANSFER_READ_BIT;   // the blit reads it
+            barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;  // old layout now WRITE to me
+            barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;  // newlayout now COPY from me
+            barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;      // the copy/blit wrote it
+            barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;       // the blit reads it
             vkCmdPipelineBarrier(cmd,
                                  VK_PIPELINE_STAGE_TRANSFER_BIT,
                                  VK_PIPELINE_STAGE_TRANSFER_BIT,
@@ -164,6 +188,7 @@ Texture::Texture(const GraphicsContext& pContext, const std::filesystem::path& p
                                  &barrier);
 
             // 2. Blit level i-1 -> level i at half size (never below 1)
+            // A blit is a copy that can also resize; VK_FILTER_LINEAR averages the texels
             const int32_t nextWidth  = mipWidth > 1 ? mipWidth / 2 : 1;
             const int32_t nextHeight = mipHeight > 1 ? mipHeight / 2 : 1;
 
@@ -184,7 +209,7 @@ Texture::Texture(const GraphicsContext& pContext, const std::filesystem::path& p
                            &blit,
                            VK_FILTER_LINEAR);
 
-            // 3. Level i-1 is done for good: hand it to the fragment shader
+            // 3. Level i-1 is done for good: hand it to the fragment shader (COPY -> DONE)
             barrier.oldLayout     = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
             barrier.newLayout     = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
             barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;  // the blit read it
@@ -201,16 +226,18 @@ Texture::Texture(const GraphicsContext& pContext, const std::filesystem::path& p
                                  &barrier);
 
             // 4. Level i becomes the source for the next pass
+            // It has a picture now but still wears WRITE; step 1 of the next pass swaps it
             mipWidth  = nextWidth;
             mipHeight = nextHeight;
         }
 
-        // 5. The last level was only ever a blit destination, so it is still TRANSFER_DST
+        // 5. The last level was only ever a blit destination, so it is still TRANSFER_DST (WRITE)
+        // Nothing copies FROM it, so it skips COPY and goes straight WRITE -> DONE
         barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, mipLevels - 1, 1, 0, 1};
         barrier.oldLayout        = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
         barrier.newLayout        = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-        barrier.srcAccessMask    = VK_ACCESS_TRANSFER_WRITE_BIT;  // the blit (or copy) wrote it
-        barrier.dstAccessMask    = VK_ACCESS_SHADER_READ_BIT;
+        barrier.srcAccessMask    = VK_ACCESS_TRANSFER_WRITE_BIT;  // What must FINISH first
+        barrier.dstAccessMask    = VK_ACCESS_SHADER_READ_BIT;     // what has to WAIT for it
         vkCmdPipelineBarrier(cmd,
                              VK_PIPELINE_STAGE_TRANSFER_BIT,
                              VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,

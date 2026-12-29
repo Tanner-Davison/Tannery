@@ -1,14 +1,17 @@
 #include "Pipeline.hpp"
-#include "Vertex.hpp"
+
+#include "PushConstants.hpp"
 #include "shaderModule.hpp"
+#include "Vertex.hpp"
 #include "vk_enum_string_helper.h"
+
 #include <format>
 #include <stdexcept>
 
 /* SHADER MODULE SCOPED GUARD */
 namespace {
 struct ShaderModuleGuard {
-    VkDevice       device;
+    VkDevice device;
     VkShaderModule module;
     ShaderModuleGuard(VkDevice pDevice, VkShaderModule pModule)
         : device(pDevice)
@@ -18,37 +21,35 @@ struct ShaderModuleGuard {
     ShaderModuleGuard& operator=(const ShaderModuleGuard&) = delete;
 
     // destructor
-    ~ShaderModuleGuard() {
-        vkDestroyShaderModule(device, module, nullptr);
-    }
+    ~ShaderModuleGuard() { vkDestroyShaderModule(device, module, nullptr); }
 };
-} // namespace
+}  // namespace
 
-Pipeline::Pipeline(VkDevice                     pDevice,
-                   VkExtent2D                   pExtent,
+Pipeline::Pipeline(VkDevice pDevice,
+                   VkExtent2D pExtent,
                    const std::filesystem::path& pVertPath,
                    const std::filesystem::path& pFragPath,
-                   VkFormat                     pSurfaceFormat,
+                   VkFormat pSurfaceFormat,
                    std::span<const VkDescriptorSetLayout> pSetLayouts,
-                   VkFormat                     pDepthFormat)
+                   VkFormat pDepthFormat)
     : device(pDevice) {
-    std::vector<char> vertCode   = readFile(pVertPath);
-    VkShaderModule    vertModule = createShaderModule(this->device, vertCode);
+    std::vector<char> vertCode = readFile(pVertPath);
+    VkShaderModule vertModule  = createShaderModule(this->device, vertCode);
     ShaderModuleGuard vertGuard{this->device, vertModule};
 
     /* Vert Stage Info */
-    VkPipelineShaderStageCreateInfo vertStageInfo{}; // Vert Struct
+    VkPipelineShaderStageCreateInfo vertStageInfo{};  // Vert Struct
     vertStageInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     vertStageInfo.stage  = VK_SHADER_STAGE_VERTEX_BIT;
     vertStageInfo.module = vertModule;
     vertStageInfo.pName  = "main";
 
     /* Frag Stage Info */
-    std::vector<char> fragCode   = readFile(pFragPath);
-    VkShaderModule    fragModule = createShaderModule(this->device, fragCode);
+    std::vector<char> fragCode = readFile(pFragPath);
+    VkShaderModule fragModule  = createShaderModule(this->device, fragCode);
     ShaderModuleGuard fragGuard{this->device, fragModule};
 
-    VkPipelineShaderStageCreateInfo fragStageInfo{}; // Frag Struct
+    VkPipelineShaderStageCreateInfo fragStageInfo{};  // Frag Struct
     fragStageInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     fragStageInfo.stage  = VK_SHADER_STAGE_FRAGMENT_BIT;
     fragStageInfo.module = fragModule;
@@ -57,8 +58,8 @@ Pipeline::Pipeline(VkDevice                     pDevice,
     /* Vertex Input & Assembly Info*/
     VkPipelineShaderStageCreateInfo shaderStages[] = {vertStageInfo, fragStageInfo};
 
-    auto                                 binding = Vertex::getBindingDescription();
-    auto                                 attrs   = Vertex::getAttributeDescription();
+    auto binding = Vertex::getBindingDescription();
+    auto attrs   = Vertex::getAttributeDescription();
     VkPipelineVertexInputStateCreateInfo vertexInputInfo{};
     vertexInputInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     vertexInputInfo.vertexBindingDescriptionCount   = 1;
@@ -83,7 +84,7 @@ Pipeline::Pipeline(VkDevice                     pDevice,
     /* SCISSOR */
     VkRect2D scissor{};
     scissor.offset = {0, 0};
-    scissor.extent = pExtent; // covers the entire framebuffer - no clipping
+    scissor.extent = pExtent;  // covers the entire framebuffer - no clipping
 
     VkPipelineViewportStateCreateInfo viewportState{};
     viewportState.sType         = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
@@ -93,8 +94,8 @@ Pipeline::Pipeline(VkDevice                     pDevice,
     viewportState.pScissors     = &scissor;
 
     VkPipelineRasterizationStateCreateInfo rasterizerState{};
-    rasterizerState.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-    rasterizerState.depthClampEnable        = VK_FALSE;
+    rasterizerState.sType            = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterizerState.depthClampEnable = VK_FALSE;
     rasterizerState.rasterizerDiscardEnable = VK_FALSE;
     rasterizerState.polygonMode             = VK_POLYGON_MODE_FILL;
     rasterizerState.lineWidth               = 1.0f;
@@ -104,15 +105,15 @@ Pipeline::Pipeline(VkDevice                     pDevice,
 
     /*MULIT SAMPLE ANTI ALIASING (MSAA)*/
     VkPipelineMultisampleStateCreateInfo multisampling{};
-    multisampling.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisampling.sType               = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
     multisampling.sampleShadingEnable = VK_FALSE;
     // needs to agree with Render Passes color attachment-----
     multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     //----------------------------------------------------------
     VkPipelineColorBlendAttachmentState colorBlendAttachment{};
-    colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-                                          VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
-    colorBlendAttachment.blendEnable = VK_FALSE;
+    colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT
+                                        | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    colorBlendAttachment.blendEnable    = VK_FALSE;
 
     /*COLOR  BLENDING*/
     VkPipelineColorBlendStateCreateInfo colorBlending{};
@@ -121,26 +122,30 @@ Pipeline::Pipeline(VkDevice                     pDevice,
     colorBlending.attachmentCount = 1;
     colorBlending.pAttachments    = &colorBlendAttachment;
 
+    /* PUSH CONSTANT */
+    VkPushConstantRange pushRange{VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(ObjectPushConstants)};
+
     /* PIPLINE LAYOUT */
     VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
-    pipelineLayoutInfo.sType          = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    pipelineLayoutInfo.setLayoutCount = static_cast<uint32_t>(pSetLayouts.size());
-    pipelineLayoutInfo.pSetLayouts    = pSetLayouts.data();
-    VkResult pipelineLayoutResult     = vkCreatePipelineLayout(this->device,
-                                                           &pipelineLayoutInfo,
-                                                           nullptr,
-                                                           &this->pipelineLayout);
+    pipelineLayoutInfo.sType                  = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    pipelineLayoutInfo.setLayoutCount         = static_cast<uint32_t>(pSetLayouts.size());
+    pipelineLayoutInfo.pSetLayouts            = pSetLayouts.data();
+    pipelineLayoutInfo.pushConstantRangeCount = 1;
+    pipelineLayoutInfo.pPushConstantRanges    = &pushRange;
+
+    VkResult pipelineLayoutResult =
+        vkCreatePipelineLayout(this->device, &pipelineLayoutInfo, nullptr, &this->pipelineLayout);
     if (pipelineLayoutResult != VK_SUCCESS) {
         throw std::runtime_error(
             std::format("Error: could not create vkCreatePipelineLayout. VkError: {}",
                         string_VkResult(pipelineLayoutResult)));
     }
 
-    VkFormat                      colorFormat = pSurfaceFormat;
+    VkFormat colorFormat = pSurfaceFormat;
     VkPipelineRenderingCreateInfo pipelineRenderingInfo{};
-    pipelineRenderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-    pipelineRenderingInfo.pNext = nullptr;
-    pipelineRenderingInfo.colorAttachmentCount    = 1;
+    pipelineRenderingInfo.sType                = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+    pipelineRenderingInfo.pNext                = nullptr;
+    pipelineRenderingInfo.colorAttachmentCount = 1;
     pipelineRenderingInfo.pColorAttachmentFormats = &colorFormat;
     pipelineRenderingInfo.depthAttachmentFormat   = pDepthFormat;
     pipelineRenderingInfo.stencilAttachmentFormat = VK_FORMAT_UNDEFINED;
@@ -149,7 +154,7 @@ Pipeline::Pipeline(VkDevice                     pDevice,
     depthStencilCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
     depthStencilCreateInfo.depthTestEnable  = VK_TRUE;
     depthStencilCreateInfo.depthWriteEnable = VK_TRUE;
-    depthStencilCreateInfo.depthCompareOp = VK_COMPARE_OP_LESS; // closer smaller distance wins
+    depthStencilCreateInfo.depthCompareOp   = VK_COMPARE_OP_LESS;  // closer smaller distance wins
     depthStencilCreateInfo.depthBoundsTestEnable = VK_FALSE;
     depthStencilCreateInfo.stencilTestEnable     = VK_FALSE;
 

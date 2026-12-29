@@ -1,21 +1,25 @@
 #include "CommandBuffers.hpp"
+
+#include "PushConstants.hpp"
 #include "vk_enum_string_helper.h"
+
+#include <glm/gtc/matrix_transform.hpp>
+
 #include <format>
 #include <stdexcept>
 
 namespace {
 void check(VkResult res, const char* what) {
     if (res != VK_SUCCESS) {
-        throw std::runtime_error(
-            std::format("{} failed. VkError: {}", what, string_VkResult(res)));
+        throw std::runtime_error(std::format("{} failed. VkError: {}", what, string_VkResult(res)));
     }
 }
-} // namespace
+}  // namespace
 
-CommandBuffers::CommandBuffers(VkDevice                  pDevice,
+CommandBuffers::CommandBuffers(VkDevice pDevice,
                                const QueueFamilyIndices& indices,
-                               uint32_t                  frameCount,
-                               TracyVkCtx                pProfileCtx)
+                               uint32_t frameCount,
+                               TracyVkCtx pProfileCtx)
     : device(pDevice)
     , profileCtx(pProfileCtx) {
     VkCommandPoolCreateInfo commandPoolInfo{};
@@ -44,23 +48,23 @@ CommandBuffers::~CommandBuffers() {
     vkDestroyCommandPool(this->device, this->commandPool, nullptr);
 }
 
-VkCommandBuffer CommandBuffers::record(uint32_t         frameIndex,
-                                       VkImage          image,
-                                       VkImageView      imageView,
-                                       VkImageView      pDepthImageView,
-                                       VkImage          pDepthImage,
-                                       VkExtent2D       extent,
-                                       VkPipeline       pipeline,
+VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
+                                       VkImage image,
+                                       VkImageView imageView,
+                                       VkImageView pDepthImageView,
+                                       VkImage pDepthImage,
+                                       VkExtent2D extent,
+                                       VkPipeline pipeline,
                                        VkPipelineLayout pipelineLayout,
-                                       VkDescriptorSet  frameSet,
-                                       VkDescriptorSet  materialSet,
-                                       const Mesh&      mesh) {
+                                       VkDescriptorSet frameSet,
+                                       VkDescriptorSet materialSet,
+                                       const Mesh& mesh) {
     VkCommandBuffer cmd = commandBuffers.at(frameIndex);
     check(vkResetCommandBuffer(cmd, 0), "vkResetCommandBuffer");
 
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT; // submited once
+    beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;  // submited once
     check(vkBeginCommandBuffer(cmd, &beginInfo), "vkBeginCommandBuffer");
     {
         PROFILE_GPU_SCOPE(profileCtx, cmd, "gpu frame");
@@ -87,7 +91,7 @@ VkCommandBuffer CommandBuffers::record(uint32_t         frameIndex,
                              1,
                              &barrierBefore);
 
-        const VkClearValue clearColor = {{{0.0f, 0.0f, 0.0f, 1.0f}}}; // opaque black
+        const VkClearValue clearColor = {{{0.0f, 0.0f, 0.0f, 1.0f}}};  // opaque black
 
         VkRenderingAttachmentInfo colorAttachment{};
         colorAttachment.sType       = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
@@ -122,20 +126,20 @@ VkCommandBuffer CommandBuffers::record(uint32_t         frameIndex,
         memoryBarrier.image               = pDepthImage;
         memoryBarrier.subresourceRange    = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
         memoryBarrier.srcAccessMask       = 0;
-        memoryBarrier.dstAccessMask       = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
-                                      VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        memoryBarrier.dstAccessMask       = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT
+                                          | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
         vkCmdPipelineBarrier(cmd,
-                             VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                                 VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT, // srcStageMask
-                             VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                                 VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT, // dstStageMask
-                             0,                                             // dependencyFlags
+                             VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT
+                                 | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,  // srcStageMask
+                             VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT
+                                 | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,  // dstStageMask
+                             0,                                                // dependencyFlags
                              0,
-                             nullptr, // memory barriers
+                             nullptr,  // memory barriers
                              0,
-                             nullptr, // buffer barriers
+                             nullptr,  // buffer barriers
                              1,
-                             &memoryBarrier); // image barriers
+                             &memoryBarrier);  // image barriers
         {
             PROFILE_GPU_SCOPE(profileCtx, cmd, "render");
             vkCmdBeginRendering(cmd, &renderingInfo);
@@ -144,29 +148,51 @@ VkCommandBuffer CommandBuffers::record(uint32_t         frameIndex,
             // Array index + firstSet = set number: sets[0] -> set 0, sets[1] -> set 1
             VkDescriptorSet sets[] = {frameSet, materialSet};
             vkCmdBindDescriptorSets(cmd,
-                                VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                pipelineLayout,
-                                0, // firstSet
-                                2, // descriptorSetCount
-                                sets,
-                                0,
-                                nullptr);
+                                    VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                    pipelineLayout,
+                                    0,  // firstSet
+                                    2,  // descriptorSetCount
+                                    sets,
+                                    0,
+                                    nullptr);
 
-            VkBuffer     vertexBuffers[] = {mesh.vertexBufferHandle()};
-            VkDeviceSize offsets[]       = {0};
+            VkBuffer vertexBuffers[] = {mesh.vertexBufferHandle()};
+            VkDeviceSize offsets[]   = {0};
             vkCmdBindVertexBuffers(cmd, 0, 1, vertexBuffers, offsets);
             vkCmdBindIndexBuffer(cmd, mesh.indexBufferHandle(), 0, VK_INDEX_TYPE_UINT16);
 
             VkViewport viewport{0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f};
-            VkRect2D   scissor{{0, 0}, extent};
+            VkRect2D scissor{
+                {0, 0},
+                extent
+            };
             vkCmdSetViewport(cmd, 0, 1, &viewport);
             vkCmdSetScissor(cmd, 0, 1, &scissor);
 
+            ObjectPushConstants pushConstant;
+            pushConstant.model = glm::mat4(1.0f);
+            vkCmdPushConstants(cmd,
+                               pipelineLayout,
+                               VK_SHADER_STAGE_VERTEX_BIT,
+                               0,
+                               sizeof(pushConstant),
+                               &pushConstant);
             // index count, instance count, firstIndex, vertexOffset, firstInstance
             {
                 PROFILE_GPU_SCOPE(profileCtx, cmd, "draw indexed");
                 vkCmdDrawIndexed(cmd, mesh.indexCount(), 1, 0, 0, 0);
             }
+
+            pushConstant.model = glm::translate(glm::mat4(1.0f), glm::vec3(3.0f, 0.0f, 0.0f));
+
+            vkCmdPushConstants(cmd,
+                               pipelineLayout,
+                               VK_SHADER_STAGE_VERTEX_BIT,
+                               0,
+                               sizeof(pushConstant),
+                               &pushConstant);
+
+            vkCmdDrawIndexed(cmd, mesh.indexCount(), 1, 0, 0, 0);
             vkCmdEndRendering(cmd);
         }
 
@@ -192,7 +218,6 @@ VkCommandBuffer CommandBuffers::record(uint32_t         frameIndex,
                              nullptr,
                              1,
                              &barrierAfter);
-
     }
 
     // Outside every zone and the render pass: read back finished timestamps (this also

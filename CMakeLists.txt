@@ -77,7 +77,8 @@ endforeach()
 add_executable(${PROJECT_NAME} ${SOURCES})
 add_custom_target(Shaders DEPENDS ${SHADER_BINARIES})
 add_dependencies(${PROJECT_NAME} Shaders)
-add_subdirectory(deps/fastgltf)
+# FASTGLTF (glTF model loader, MIT), pinned to v1.0.3.
+add_subdirectory(deps/fastgltf EXCLUDE_FROM_ALL)
 
 # TRACY (profiler, BSD-3-Clause). Client library only; the viewer is a separate program.
 # Version must match the viewer you run: see documentation/profiling.md

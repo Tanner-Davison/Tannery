@@ -176,7 +176,8 @@ VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
                 VkBuffer vertexBuffers[] = {obj.mesh->vertexBufferHandle()};
                 VkDeviceSize offsets[]   = {0};
                 vkCmdBindVertexBuffers(cmd, 0, 1, vertexBuffers, offsets);
-                vkCmdBindIndexBuffer(cmd, obj.mesh->indexBufferHandle(), 0, VK_INDEX_TYPE_UINT16);
+                // __uint32_t__
+                vkCmdBindIndexBuffer(cmd, obj.mesh->indexBufferHandle(), 0, VK_INDEX_TYPE_UINT32);
 
                 // Where this object is
                 ObjectPushConstants pushConstant{obj.model};

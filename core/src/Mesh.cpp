@@ -1,4 +1,5 @@
 #include "Mesh.hpp"
+
 #include <stdexcept>
 
 namespace {
@@ -7,11 +8,11 @@ void requireNonEmpty(bool nonEmpty) {
         throw std::runtime_error("Mesh needs at least one vertex and one index");
     }
 }
-} // namespace
+}  // namespace
 
-Mesh::Mesh(const GraphicsContext&       context,
-           const std::vector<Vertex>&   vertices,
-           const std::vector<uint16_t>& indices)
+Mesh::Mesh(const GraphicsContext& context,
+           const std::vector<Vertex>& vertices,
+           const std::vector<uint32_t>& indices)
     : vertexBuffer(nullptr)
     , indexBuffer(nullptr)
     , numIndices(static_cast<uint32_t>(indices.size())) {
@@ -21,8 +22,8 @@ Mesh::Mesh(const GraphicsContext&       context,
                                                    sizeof(Vertex) * vertices.size(),
                                                    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
     indexBuffer  = context.createDeviceLocalBuffer(indices.data(),
-                                                  sizeof(uint16_t) * indices.size(),
-                                                  VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
+                                                   sizeof(uint32_t) * indices.size(),
+                                                   VK_BUFFER_USAGE_INDEX_BUFFER_BIT);
 }
 
 VkBuffer Mesh::vertexBufferHandle() const {

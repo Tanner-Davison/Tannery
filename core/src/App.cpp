@@ -23,7 +23,7 @@ const std::vector<Vertex> QUAD_VERTICES = {
     {{0, 0.5, 0.5},          {1, 0, 1},          {1, 0}      },
     {{0, 0.5, -0.5},         {1, 0.5, 0},        {0, 0}      },
 };
-const std::vector<uint16_t> QUAD_INDICES = {0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4};
+const std::vector<uint32_t> QUAD_INDICES = {0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4};
 }  // namespace
 
 App::App(int width, int height, const char* title)

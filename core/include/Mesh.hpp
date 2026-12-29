@@ -2,15 +2,16 @@
 #include "Buffer.hpp"
 #include "GraphicsContext.hpp"
 #include "Vertex.hpp"
+
 #include <cstdint>
 #include <memory>
 #include <vector>
 
 class Mesh {
-  public:
-    Mesh(const GraphicsContext&       context,
-         const std::vector<Vertex>&   vertices,
-         const std::vector<uint16_t>& indices);
+public:
+    Mesh(const GraphicsContext& context,
+         const std::vector<Vertex>& vertices,
+         const std::vector<uint32_t>& indices);
 
     Mesh(const Mesh&)            = delete;
     Mesh& operator=(const Mesh&) = delete;
@@ -21,8 +22,8 @@ class Mesh {
     VkBuffer indexBufferHandle() const;
     uint32_t indexCount() const;
 
-  private:
+private:
     std::unique_ptr<Buffer> vertexBuffer;
     std::unique_ptr<Buffer> indexBuffer;
-    uint32_t                numIndices;
+    uint32_t numIndices;
 };

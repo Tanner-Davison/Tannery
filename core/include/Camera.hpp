@@ -2,7 +2,7 @@
 #include <glm/glm.hpp>
 
 // First-person fly camera. Pure state + math: knows nothing about GLFW or Vulkan.
-//
+//  (X, Y, Z) - for Quick Reference
 // THE WORLD FROM ABOVE (you stand at the +, and +Y points up at you)
 //
 //               -Z   yaw = -90 deg (-pi/2)

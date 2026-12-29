@@ -7,11 +7,14 @@
 #include "MaterialDescriptors.hpp"
 #include "Mesh.hpp"
 #include "Renderer.hpp"
+#include "RenderObject.hpp"
 #include "Sampler.hpp"
 #include "Settings.hpp"
 #include "Texture.hpp"
 #include "UniformData.hpp"
 #include "Window.hpp"
+
+#include <vector>
 
 class App {
 public:
@@ -36,6 +39,7 @@ private:
     Window window;
     GraphicsContext context;
     Mesh mesh;
+    std::vector<RenderObject> objects;
     Texture texture;
     Sampler sampler;
     MaterialDescriptors material;
@@ -44,12 +48,12 @@ private:
     // yaw -90 deg looks down -Z, toward the origin
     Camera camera{glm::vec3(0.0f, 0.0f, 2.0f), glm::radians(-90.0f), 0.0f};
 
-    InputMap         input;            // action -> key bindings
-    CameraController cameraController; // actions + mouse -> camera (speed, sensitivity)
+    InputMap input;                     // action -> key bindings
+    CameraController cameraController;  // actions + mouse -> camera (speed, sensitivity)
 
-    static constexpr float MAX_DT     = 0.1f;        // seconds; longest frame we will react to
-    static constexpr float FIXED_STEP = 1.0f / 60.0f; // seconds per fixed simulation tick
+    static constexpr float MAX_DT     = 0.1f;          // seconds; longest frame we will react to
+    static constexpr float FIXED_STEP = 1.0f / 60.0f;  // seconds per fixed simulation tick
 
     FixedTimestep fixedClock{FIXED_STEP};
-    double        lastFrameTime = 0.0;
+    double lastFrameTime = 0.0;
 };

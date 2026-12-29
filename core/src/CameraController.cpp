@@ -11,29 +11,29 @@ constexpr float MIN_MOVE_SPEED   = 0.1f;
 constexpr float MAX_MOVE_SPEED   = 100.0f;
 constexpr float MIN_SENSITIVITY  = 0.0001f;
 constexpr float MAX_SENSITIVITY  = 0.02f;
-constexpr float SCROLL_STEP      = 1.15f; // each wheel notch multiplies speed by this
-constexpr float SENSITIVITY_RATE = 1.0f;  // sensitivity buttons scale by e^(rate * dt) per second
+constexpr float SCROLL_STEP      = 1.15f;  // each wheel notch multiplies speed by this
+constexpr float SENSITIVITY_RATE = 1.0f;   // sensitivity buttons scale by e^(rate * dt) per second
 
 // Which camera-space direction (x right, y up, z forward) each movement action asks for
 struct MoveAction {
-    Action    action;
+    Action action;
     glm::vec3 localDir;
 };
-const std::array<MoveAction, 6> MOVE_ACTIONS = {{
-    {Action::MoveForward, {0.0f, 0.0f, 1.0f}},
-    {Action::MoveBackward, {0.0f, 0.0f, -1.0f}},
-    {Action::MoveRight, {1.0f, 0.0f, 0.0f}},
-    {Action::MoveLeft, {-1.0f, 0.0f, 0.0f}},
-    {Action::MoveUp, {0.0f, 1.0f, 0.0f}},
-    {Action::MoveDown, {0.0f, -1.0f, 0.0f}},
-}};
-} // namespace
+
+const std::array<MoveAction, 6> MOVE_ACTIONS = {
+    {
+     {Action::MoveForward, {0.0f, 0.0f, 1.0f}},
+     {Action::MoveBackward, {0.0f, 0.0f, -1.0f}},
+     {Action::MoveRight, {1.0f, 0.0f, 0.0f}},
+     {Action::MoveLeft, {-1.0f, 0.0f, 0.0f}},
+     {Action::MoveUp, {0.0f, 1.0f, 0.0f}},
+     {Action::MoveDown, {0.0f, -1.0f, 0.0f}},
+     }
+};
+}  // namespace
 
 void CameraController::capture(GLFWwindow* pWindow) {
     glfwSetInputMode(pWindow, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
-    // Raw device deltas: skips OS pointer acceleration, so the same hand motion always turns
-    // the camera by the same angle. Only works while the cursor is disabled, and not on every
-    // system, so ask first.
     if (glfwRawMouseMotionSupported()) {
         glfwSetInputMode(pWindow, GLFW_RAW_MOUSE_MOTION, GLFW_TRUE);
     }
@@ -47,12 +47,19 @@ void CameraController::release(GLFWwindow* pWindow) {
 }
 
 void CameraController::update(GLFWwindow* pWindow,
-                              Camera&           pCamera,
-                              const InputMap&   pInput,
-                              float             pDt) {
+                              Camera& pCamera,
+                              const InputMap& pInput,
+                              float pDt) {
     if (!captured) {
-        return; // cursor is free (e.g. after alt-tab): the window is not driving the camera
+        return;  // cursor is free (e.g. after alt-tab): the window is not driving the camera
     }
+    // If window lost focus before callbacks were wired up, or the compositor refused
+    // pointer lock, don't treat normal hover coordinates as raw camera look deltas
+    if (glfwGetWindowAttrib(pWindow, GLFW_FOCUSED) != GLFW_TRUE
+        || glfwGetInputMode(pWindow, GLFW_CURSOR) != GLFW_CURSOR_DISABLED) {
+        release(pWindow);
+        return;
+    };
 
     // Actions -> one summed camera-space direction
     glm::vec3 dir(0.0f);
@@ -82,7 +89,7 @@ void CameraController::update(GLFWwindow* pWindow,
     glfwGetCursorPos(pWindow, &mouseX, &mouseY);
 
     const float dx = static_cast<float>(mouseX - lastMouseX);
-    const float dy = static_cast<float>(lastMouseY - mouseY); // screen Y grows downward; flip
+    const float dy = static_cast<float>(lastMouseY - mouseY);  // screen Y grows downward; flip
     // Always refresh the baseline, even on frames we ignore, so a stale position never
     // turns into one big delta later
     lastMouseX = mouseX;
@@ -90,7 +97,7 @@ void CameraController::update(GLFWwindow* pWindow,
 
     if (framesToSkip > 0) {
         --framesToSkip;
-        return; // no rotation this frame
+        return;  // no rotation this frame
     }
 
     // No dt here: a mouse count is a displacement, not a speed
@@ -111,7 +118,7 @@ Settings CameraController::currentSettings() const {
 
 void CameraController::onFocusChanged(GLFWwindow* pWindow, bool pFocused) {
     if (!pFocused) {
-        release(pWindow); // free the cursor so alt-tab behaves like any other window
+        release(pWindow);  // free the cursor so alt-tab behaves like any other window
     }
     // On regaining focus we stay released: the user clicks back in to recapture
 }

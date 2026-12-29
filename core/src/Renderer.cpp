@@ -1,14 +1,16 @@
 #include "Renderer.hpp"
+
 #include "Profiling.hpp"
 #include "vk_enum_string_helper.h"
+
 #include <array>
 #include <filesystem>
 #include <format>
 #include <stdexcept>
 
-Renderer::Renderer(const GraphicsContext&     ctx,
-                   const Window&              win,
-                   const Mesh&                m,
+Renderer::Renderer(const GraphicsContext& ctx,
+                   const Window& win,
+                   const Mesh& m,
                    const MaterialDescriptors& mat)
     : context(ctx)
     , window(win.handle())
@@ -20,8 +22,7 @@ Renderer::Renderer(const GraphicsContext&     ctx,
                                             support,
                                             window,
                                             ctx.queueFamilies()))
-    , syncObjects(
-          std::make_unique<SyncObjects>(ctx.deviceHandle(), swapchain->imageCountHandle()))
+    , syncObjects(std::make_unique<SyncObjects>(ctx.deviceHandle(), swapchain->imageCountHandle()))
     , descriptors(ctx, SyncObjects::MAX_FRAMES_IN_FLIGHT)
     , depthImage(std::make_unique<DepthImage>(ctx, swapchain->extentHandle()))
     , pipeline(ctx.deviceHandle(),
@@ -29,7 +30,7 @@ Renderer::Renderer(const GraphicsContext&     ctx,
                std::filesystem::path(SHADER_DIR) / "triangle.vert.spv",
                std::filesystem::path(SHADER_DIR) / "triangle.frag.spv",
                swapchain->formatHandle().format,
-               std::array{descriptors.layoutHandle(), mat.layoutHandle()}, // set 0, set 1
+               std::array{descriptors.layoutHandle(), mat.layoutHandle()},  // set 0, set 1
                depthImage->getDepthFormat())
     , gpuProfiler(ctx)
     , commandBuffers(ctx.deviceHandle(),
@@ -38,7 +39,7 @@ Renderer::Renderer(const GraphicsContext&     ctx,
                      gpuProfiler.handle()) {}
 
 SwapchainSupport Renderer::pickSwapchainSupport(VkPhysicalDevice physicalDevice,
-                                                VkSurfaceKHR     surface) {
+                                                VkSurfaceKHR surface) {
     SwapchainSupport support = getSwapchainSupportDetails(physicalDevice, surface);
     if (!support.isComplete()) {
         throw std::runtime_error("Swapchain Support failed to setup");
@@ -55,13 +56,13 @@ float Renderer::aspectRatio() const {
     return static_cast<float>(e.width) / static_cast<float>(e.height);
 }
 
-void Renderer::drawFrame(const CameraUBO& camera) {
+void Renderer::drawFrame(const CameraUBO& camera, std::span<const RenderObject> objects) {
     if (framebufferResized) {
         framebufferResized = false;
         recreateSwapchain();
     }
     const VkDevice device = context.deviceHandle();
-    VkFence        fence  = syncObjects->getFence(currentFrame);
+    VkFence fence         = syncObjects->getFence(currentFrame);
 
     // Once this returns, the GPU is done with this slot's previous frame: its command
     // buffer and its uniform buffer are safe to overwrite.
@@ -90,10 +91,10 @@ void Renderer::drawFrame(const CameraUBO& camera) {
         return;
     }
     if (res != VK_SUCCESS && res != VK_SUBOPTIMAL_KHR) {
-        throw std::runtime_error(std::format("Failed to acquire swapchain image. VkError: {}",
-                                             string_VkResult(res)));
+        throw std::runtime_error(
+            std::format("Failed to acquire swapchain image. VkError: {}", string_VkResult(res)));
     }
-    vkResetFences(device, 1, &fence); // only now that a submit is certain
+    vkResetFences(device, 1, &fence);  // only now that a submit is certain
 
     {
         PROFILE_SCOPE("update uniforms");
@@ -112,12 +113,13 @@ void Renderer::drawFrame(const CameraUBO& camera) {
                                               pipeline.pipelineLayoutHandle(),
                                               descriptors.setHandle(currentFrame),
                                               material.setHandle(),
-                                              mesh);
+                                              mesh,
+                                              objects);
     }
 
-    VkSemaphore          waitSemaphore = syncObjects->getImageAvailableSemaphore(currentFrame);
-    VkSemaphore          signalSemaphore = syncObjects->getRenderCompleteSemaphore(imageIndex);
-    VkPipelineStageFlags waitStage       = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    VkSemaphore waitSemaphore      = syncObjects->getImageAvailableSemaphore(currentFrame);
+    VkSemaphore signalSemaphore    = syncObjects->getRenderCompleteSemaphore(imageIndex);
+    VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
 
     VkSubmitInfo submitInfo{};
     submitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -138,7 +140,7 @@ void Renderer::drawFrame(const CameraUBO& camera) {
             std::format("vkQueueSubmit failed. VkError: {}", string_VkResult(res)));
     }
 
-    VkSwapchainKHR   swapchains[] = {swapchain->handle()};
+    VkSwapchainKHR swapchains[] = {swapchain->handle()};
     VkPresentInfoKHR presentInfo{};
     presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     presentInfo.waitSemaphoreCount = 1;
@@ -178,11 +180,11 @@ void Renderer::recreateSwapchain() {
     depthImage.reset();
     auto oldSwapchain = std::move(swapchain);
     swapchain         = std::make_unique<Swapchain>(context.deviceHandle(),
-                                            context.surfaceHandle(),
-                                            support,
-                                            window,
-                                            context.queueFamilies(),
-                                            oldSwapchain->handle());
+                                                    context.surfaceHandle(),
+                                                    support,
+                                                    window,
+                                                    context.queueFamilies(),
+                                                    oldSwapchain->handle());
     depthImage        = std::make_unique<DepthImage>(this->context, swapchain->extentHandle());
     oldSwapchain.reset();
     syncObjects =

@@ -48,6 +48,14 @@ CommandBuffers::~CommandBuffers() {
     vkDestroyCommandPool(this->device, this->commandPool, nullptr);
 }
 
+/*  CommandBuffers::record():
+     * set up once:  pipeline, descriptor sets, viewport, scissor
+      for each object:
+        1. bind its mesh    (vertex + index buffers)
+        2. push its model
+        3. draw it
+      end rendering
+  */
 VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
                                        VkImage image,
                                        VkImageView imageView,
@@ -58,7 +66,7 @@ VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
                                        VkPipelineLayout pipelineLayout,
                                        VkDescriptorSet frameSet,
                                        VkDescriptorSet materialSet,
-                                       const Mesh& mesh) {
+                                       std::span<const RenderObject> objects) {
     VkCommandBuffer cmd = commandBuffers.at(frameIndex);
     check(vkResetCommandBuffer(cmd, 0), "vkResetCommandBuffer");
 
@@ -156,11 +164,6 @@ VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
                                     0,
                                     nullptr);
 
-            VkBuffer vertexBuffers[] = {mesh.vertexBufferHandle()};
-            VkDeviceSize offsets[]   = {0};
-            vkCmdBindVertexBuffers(cmd, 0, 1, vertexBuffers, offsets);
-            vkCmdBindIndexBuffer(cmd, mesh.indexBufferHandle(), 0, VK_INDEX_TYPE_UINT16);
-
             VkViewport viewport{0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f};
             VkRect2D scissor{
                 {0, 0},
@@ -169,30 +172,27 @@ VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
             vkCmdSetViewport(cmd, 0, 1, &viewport);
             vkCmdSetScissor(cmd, 0, 1, &scissor);
 
-            ObjectPushConstants pushConstant;
-            pushConstant.model = glm::mat4(1.0f);
-            vkCmdPushConstants(cmd,
-                               pipelineLayout,
-                               VK_SHADER_STAGE_VERTEX_BIT,
-                               0,
-                               sizeof(pushConstant),
-                               &pushConstant);
-            // index count, instance count, firstIndex, vertexOffset, firstInstance
-            {
-                PROFILE_GPU_SCOPE(profileCtx, cmd, "draw indexed");
-                vkCmdDrawIndexed(cmd, mesh.indexCount(), 1, 0, 0, 0);
+            for (const auto& obj : objects) {
+                VkBuffer vertexBuffers[] = {obj.mesh->vertexBufferHandle()};
+                VkDeviceSize offsets[]   = {0};
+                vkCmdBindVertexBuffers(cmd, 0, 1, vertexBuffers, offsets);
+                vkCmdBindIndexBuffer(cmd, obj.mesh->indexBufferHandle(), 0, VK_INDEX_TYPE_UINT16);
+
+                // Where this object is
+                ObjectPushConstants pushConstant{obj.model};
+
+                vkCmdPushConstants(cmd,
+                                   pipelineLayout,
+                                   VK_SHADER_STAGE_VERTEX_BIT,
+                                   0,
+                                   sizeof(pushConstant),
+                                   &pushConstant);
+                {
+                    PROFILE_GPU_SCOPE(profileCtx, cmd, "draw indexed");
+                    vkCmdDrawIndexed(cmd, obj.mesh->indexCount(), 1, 0, 0, 0);
+                }
             }
 
-            pushConstant.model = glm::translate(glm::mat4(1.0f), glm::vec3(3.0f, 0.0f, 0.0f));
-
-            vkCmdPushConstants(cmd,
-                               pipelineLayout,
-                               VK_SHADER_STAGE_VERTEX_BIT,
-                               0,
-                               sizeof(pushConstant),
-                               &pushConstant);
-
-            vkCmdDrawIndexed(cmd, mesh.indexCount(), 1, 0, 0, 0);
             vkCmdEndRendering(cmd);
         }
 

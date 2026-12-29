@@ -33,30 +33,53 @@ App::App(int width, int height, const char* title)
     , texture(context, std::filesystem::path(TEXTURE_DIR) / "uv_checker.png")
     , sampler(context)
     , material(context, texture, sampler)
-    , renderer(context, window, mesh, material) {
-    // Hide and lock the cursor for mouse look (the controller owns capture/release)
-    cameraController.capture(window.handle());
+    , renderer(context, window, material) {
+    // OBJECTS LIST
+    objects.insert(
+        objects.end(),
+        {
+            // Object 1:
+            {.mesh = &mesh},
+            // Object 2:
+            {.mesh = &mesh, .model = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, 1.0f, 0.0f))},
+            //  Object 3
+            {.mesh = &mesh, .model = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -1.0f, 0.0f))},
+            // Object 4:
+            {.mesh  = &mesh,
+             .model = glm::translate(glm::mat4(1.0), glm::vec3(3.0f, 0.0f, 0.0f))}  // Object 3
+    });
+
     // Restore the last run's speed/sensitivity (a missing file just gives the defaults)
     cameraController.applySettings(Settings::load(Settings::defaultPath()));
+
+    // Register all callbacks BEFORE capturing the cursor so no focus/input events are missed
     glfwSetWindowUserPointer(window.handle(), this);
-    // Frame resize callback
-    glfwSetFramebufferSizeCallback(window.handle(), [](GLFWwindow* w, int, int) {
-        auto* app = static_cast<App*>(glfwGetWindowUserPointer(w));
-        app->renderer.onFramebufferResized();
-    });
-    // Input events go to the controller (the user pointer set above is how we find `this`)
+
     glfwSetWindowFocusCallback(window.handle(), [](GLFWwindow* w, int focused) {
         auto* app = static_cast<App*>(glfwGetWindowUserPointer(w));
         app->cameraController.onFocusChanged(w, focused == GLFW_TRUE);
     });
+
+    glfwSetFramebufferSizeCallback(window.handle(), [](GLFWwindow* w, int, int) {
+        auto* app = static_cast<App*>(glfwGetWindowUserPointer(w));
+        app->renderer.onFramebufferResized();
+    });
+
     glfwSetMouseButtonCallback(window.handle(), [](GLFWwindow* w, int button, int action, int) {
         auto* app = static_cast<App*>(glfwGetWindowUserPointer(w));
         app->cameraController.onMouseButton(w, button, action);
     });
+
     glfwSetScrollCallback(window.handle(), [](GLFWwindow* w, double, double yOffset) {
         auto* app = static_cast<App*>(glfwGetWindowUserPointer(w));
         app->cameraController.onScroll(yOffset);
     });
+
+    /*
+     * REMOVED TO DISABLE CAMERA JUMP ON XWAYLAND 
+     if (glfwGetWindowAttrib(window.handle(), GLFW_FOCUSED) == GLFW_TRUE) {
+         cameraController.capture(window.handle());
+     } */
 }
 
 void App::run() {
@@ -87,7 +110,7 @@ void App::run() {
 
         {
             PROFILE_SCOPE("draw");
-            renderer.drawFrame(makeCamera());
+            renderer.drawFrame(makeCamera(), objects);
         }
 
         PROFILE_FRAME();

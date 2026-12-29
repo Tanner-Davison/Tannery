@@ -5,20 +5,21 @@
 #include "GpuProfiler.hpp"
 #include "GraphicsContext.hpp"
 #include "MaterialDescriptors.hpp"
-#include "Mesh.hpp"
 #include "Pipeline.hpp"
+#include "RenderObject.hpp"
 #include "Swapchain.hpp"
+#include "swapchainSupport.hpp"
 #include "SyncObjects.hpp"
 #include "UniformData.hpp"
 #include "Window.hpp"
-#include "swapchainSupport.hpp"
+
 #include <memory>
+#include <span>
 
 class Renderer {
-  public:
-    Renderer(const GraphicsContext&     context,
-             const Window&              window,
-             const Mesh&                mesh,
+public:
+    Renderer(const GraphicsContext& context,
+             const Window& window,
              const MaterialDescriptors& material);
     ~Renderer() = default;
 
@@ -27,35 +28,34 @@ class Renderer {
     Renderer(Renderer&&)                 = delete;
     Renderer& operator=(Renderer&&)      = delete;
 
-    void  drawFrame(const CameraUBO& camera);
-    void  onFramebufferResized();
+    void drawFrame(const CameraUBO& camera, std::span<const RenderObject> objects);
+    void onFramebufferResized();
     float aspectRatio() const;
 
-  private:
+private:
     static SwapchainSupport pickSwapchainSupport(VkPhysicalDevice pPhysicalDevice,
-                                                 VkSurfaceKHR     pSurface);
-    void                    recreateSwapchain();
+                                                 VkSurfaceKHR pSurface);
+    void recreateSwapchain();
 
     // Borrowed, ownded by App (declared before the Renderer there, so they outlive it)
     const GraphicsContext& context;
-    GLFWwindow*            window;
-    const Mesh&                mesh;
+    GLFWwindow* window;
     const MaterialDescriptors& material;
 
-    bool     framebufferResized = false;
-    uint32_t currentFrame       = 0;
+    bool framebufferResized = false;
+    uint32_t currentFrame   = 0;
 
     // Rebuilt on resize
     SwapchainSupport support;
 
     std::unique_ptr<Swapchain> swapchain;
-    std::unique_ptr<SyncObjects>
-        syncObjects; // render-complete semaphores follow the image count
+    std::unique_ptr<SyncObjects> syncObjects;  // render-complete semaphores follow the image count
     std::unique_ptr<DepthImage> depthImage;
 
     // Live for the whole program ( Nothing here depends on the window size )
     FrameDescriptors descriptors;
-    Pipeline         pipeline;
-    GpuProfiler      gpuProfiler; // GPU timestamp context; declared before commandBuffers, which borrow it
-    CommandBuffers   commandBuffers;
+    Pipeline pipeline;
+    GpuProfiler
+        gpuProfiler;  // GPU timestamp context; declared before commandBuffers, which borrow it
+    CommandBuffers commandBuffers;
 };

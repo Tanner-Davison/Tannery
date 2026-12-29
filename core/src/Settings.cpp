@@ -12,7 +12,7 @@ bool parseFloat(const std::string& pText, float& pOut) {
     if (pText.empty()) {
         return false;
     }
-    char*       end   = nullptr;
+    char* end         = nullptr;
     const float value = std::strtof(pText.c_str(), &end);
     if (end != pText.c_str() + pText.size() || !std::isfinite(value)) {
         return false;
@@ -29,7 +29,7 @@ std::string trim(const std::string& pText) {
     const auto last = pText.find_last_not_of(" \t\r");
     return pText.substr(first, last - first + 1);
 }
-} // namespace
+}  // namespace
 
 std::filesystem::path Settings::defaultPath() {
     if (const char* xdg = std::getenv("XDG_CONFIG_HOME"); xdg != nullptr && *xdg != '\0') {
@@ -38,13 +38,13 @@ std::filesystem::path Settings::defaultPath() {
     if (const char* home = std::getenv("HOME"); home != nullptr && *home != '\0') {
         return std::filesystem::path(home) / ".config" / "forge3d" / "settings.cfg";
     }
-    return "settings.cfg"; // no home directory known: fall back to the working directory
+    return "settings.cfg";  // no home directory known: fall back to the working directory
 }
 
 Settings Settings::parse(std::string_view pText) {
-    Settings           result;
+    Settings result;
     std::istringstream stream{std::string(pText)};
-    std::string        line;
+    std::string line;
     while (std::getline(stream, line)) {
         line = trim(line);
         if (line.empty() || line.front() == '#') {

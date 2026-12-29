@@ -1,11 +1,13 @@
 #include "App.hpp"
 
+#include "ModelLoader.hpp"
 #include "Profiling.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
 #include <filesystem>
+#include <print>
 #include <vector>
 
 namespace {
@@ -34,7 +36,11 @@ App::App(int width, int height, const char* title)
     // , texture(context, std::filesystem::path(TEXTURE_DIR) / "shiny-silver-fabric.jpg")
     , sampler(context)
     , material(context, texture, sampler)
-    , renderer(context, window, material) {
+    , renderer(context, window, material) {  // APP { ---------------------
+
+    const MeshData model = loadModel(std::filesystem::path(MODEL_DIR) / "avocado.glb");
+    std::println("avocado indices: {}, vertices: {}", model.indices.size(), model.vertices.size());
+
     // OBJECTS LIST
     objects.insert(
         objects.end(),

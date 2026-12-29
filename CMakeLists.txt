@@ -45,7 +45,8 @@ set(SOURCES
     core/src/CameraController.cpp
     core/src/InputMap.cpp
     core/src/Settings.cpp
-    core/src/GpuProfiler.cpp)
+    core/src/GpuProfiler.cpp
+    core/src/ModelLoader.cpp)
 
 set(SHADER_SOURCES data/shaders/triangle.vert data/shaders/triangle.frag)
 
@@ -112,7 +113,8 @@ endif()
 target_compile_definitions(
     ${PROJECT_NAME}
     PRIVATE SHADER_DIR="${CMAKE_BINARY_DIR}/shaders"
-            TEXTURE_DIR="${CMAKE_SOURCE_DIR}/data/textures" GLM_FORCE_DEPTH_ZERO_TO_ONE)
+            TEXTURE_DIR="${CMAKE_SOURCE_DIR}/data/textures"
+            MODEL_DIR="${CMAKE_SOURCE_DIR}/data/models" GLM_FORCE_DEPTH_ZERO_TO_ONE)
 
 target_include_directories(
     ${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/core/include

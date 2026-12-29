@@ -8,13 +8,9 @@
 #include <format>
 #include <stdexcept>
 
-Renderer::Renderer(const GraphicsContext& ctx,
-                   const Window& win,
-                   const Mesh& m,
-                   const MaterialDescriptors& mat)
+Renderer::Renderer(const GraphicsContext& ctx, const Window& win, const MaterialDescriptors& mat)
     : context(ctx)
     , window(win.handle())
-    , mesh(m)
     , material(mat)
     , support(pickSwapchainSupport(ctx.physicalDeviceHandle(), ctx.surfaceHandle()))
     , swapchain(std::make_unique<Swapchain>(ctx.deviceHandle(),
@@ -113,7 +109,6 @@ void Renderer::drawFrame(const CameraUBO& camera, std::span<const RenderObject> 
                                               pipeline.pipelineLayoutHandle(),
                                               descriptors.setHandle(currentFrame),
                                               material.setHandle(),
-                                              mesh,
                                               objects);
     }
 

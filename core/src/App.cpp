@@ -31,6 +31,7 @@ App::App(int width, int height, const char* title)
     , context(window, title)
     , mesh(context, QUAD_VERTICES, QUAD_INDICES)
     , texture(context, std::filesystem::path(TEXTURE_DIR) / "uv_checker.png")
+    // , texture(context, std::filesystem::path(TEXTURE_DIR) / "shiny-silver-fabric.jpg")
     , sampler(context)
     , material(context, texture, sampler)
     , renderer(context, window, material) {

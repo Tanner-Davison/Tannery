@@ -153,14 +153,13 @@ VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
             vkCmdBeginRendering(cmd, &renderingInfo);
 
             vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            // Array index + firstSet = set number: sets[0] -> set 0, sets[1] -> set 1
-            VkDescriptorSet sets[] = {frameSet, materialSet};
+
             vkCmdBindDescriptorSets(cmd,
                                     VK_PIPELINE_BIND_POINT_GRAPHICS,
                                     pipelineLayout,
-                                    0,  // firstSet
-                                    2,  // descriptorSetCount
-                                    sets,
+                                    0,          // firstSet
+                                    1,          // descriptorSetCount
+                                    &frameSet,  // set 0: camera
                                     0,
                                     nullptr);
 
@@ -175,9 +174,20 @@ VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
             for (const auto& obj : objects) {
                 VkBuffer vertexBuffers[] = {obj.mesh->vertexBufferHandle()};
                 VkDeviceSize offsets[]   = {0};
+
                 vkCmdBindVertexBuffers(cmd, 0, 1, vertexBuffers, offsets);
                 // __uint32_t__
                 vkCmdBindIndexBuffer(cmd, obj.mesh->indexBufferHandle(), 0, VK_INDEX_TYPE_UINT32);
+
+                VkDescriptorSet ObjectSet = obj.material->setHandle();
+                vkCmdBindDescriptorSets(cmd,
+                                        VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                        pipelineLayout,
+                                        1,
+                                        1,
+                                        &ObjectSet,
+                                        0,
+                                        nullptr);
 
                 // Where this object is
                 ObjectPushConstants pushConstant{obj.model};

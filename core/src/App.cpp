@@ -43,18 +43,24 @@ App::App(int width, int height, const char* title)
         objects.end(),
         {
             // Object 1:
-            {.mesh = &mesh},
+            {.mesh = &mesh, .material = &material},
             // Object 2:
-            {.mesh = &mesh, .model = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, 1.0f, 0.0f))},
+            {.mesh     = &mesh,
+             .material = &material,
+             .model    = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, 1.0f, 0.0f))},
             //  Object 3
-            {.mesh = &mesh, .model = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -1.0f, 0.0f))},
+            {.mesh     = &mesh,
+             .material = &material,
+             .model    = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -1.0f, 0.0f))},
             // Object 4:
-            {.mesh  = &mesh,
-             .model = glm::translate(glm::mat4(1.0), glm::vec3(3.0f, 0.0f, 0.0f))},
+            {.mesh     = &mesh,
+             .material = &material,
+             .model    = glm::translate(glm::mat4(1.0), glm::vec3(3.0f, 0.0f, 0.0f))},
             // Object 5: the avocado is only 0.06 units tall. Right to left: scale up, then move
-            {.mesh  = &avocadoMesh,
-             .model = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -0.3f, 0.0f))
-                    * glm::scale(glm::mat4(1.0f), glm::vec3(10.0f))}
+            {.mesh     = &avocadoMesh,
+             .material = &material,
+             .model    = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -0.3f, 0.0f))
+                       * glm::scale(glm::mat4(1.0f), glm::vec3(10.0f))}
     });
 
     // Restore the last run's speed/sensitivity (a missing file just gives the defaults)

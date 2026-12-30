@@ -2,12 +2,16 @@
 
 #include "GraphicsContext.hpp"
 
+#include <cstddef>
 #include <filesystem>
+#include <span>
 
-// A sampled 2D image loaded from disk (RGBA8, sRGB), uploaded once at construction
+// A sampled 2D image (RGBA8, sRGB), uploaded once at construction
 class Texture {
 public:
     Texture(const GraphicsContext& pContext, const std::filesystem::path& pPath);
+    // From an image file already in memory (still PNG/JPEG), e.g. one packed inside a .glb
+    Texture(const GraphicsContext& pContext, std::span<const std::byte> pBytes);
 
     ~Texture();
     // deleted copy and move

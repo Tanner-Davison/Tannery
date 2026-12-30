@@ -4,8 +4,10 @@
 #include <fastgltf/glm_element_traits.hpp>
 #include <fastgltf/tools.hpp>
 
+#include <cstddef>
 #include <format>
 #include <stdexcept>
+#include <variant>
 
 MeshData loadModel(const std::filesystem::path& path) {
     // 1. Read the file's bytes
@@ -60,15 +62,31 @@ MeshData loadModel(const std::filesystem::path& path) {
         });
 
     // 6. UVs: optional, so a model without them just keeps (0, 0) everywhere
+    // TEXCOORD_0 is glTF's name for the first set of UV's
     const auto uv = primitive.findAttribute("TEXCOORD_0");
     if (uv != primitive.attributes.end()) {
         const auto& uvAccessor = asset->accessors[uv->accessorIndex];
         // No resize: the vertices already exist, this only fills in one more field
-        fastgltf::iterateAccessorWithIndex<glm::vec2>(
-            asset.get(),
-            uvAccessor,
-            [&](glm::vec2 value, std::size_t i) { data.vertices[i].uv = value; });
+        fastgltf::iterateAccessorWithIndex<glm::vec2>(asset.get(),
+                                                      uvAccessor,
+                                                      [&](glm::vec2 value, std::size_t i) {
+                                                          data.vertices[i].uv = value;
+                                                      });
     }
 
+    // 7. Base color image: optional, still compressed (PNG/JPEG)
+    if (primitive.materialIndex.has_value()) {
+        const auto& material = asset->materials[*primitive.materialIndex];
+        if (material.pbrData.baseColorTexture.has_value()) {
+            const auto& texture = asset->textures[material.pbrData.baseColorTexture->textureIndex];
+            const auto& image   = asset->images[*texture.imageIndex];
+            // Only images packed inside the file (.glb) are supported for now
+            if (const auto* view = std::get_if<fastgltf::sources::BufferView>(&image.data)) {
+                const auto bytes =
+                    fastgltf::DefaultBufferDataAdapter{}(asset.get(), view->bufferViewIndex);
+                data.baseColorImage.assign(bytes.begin(), bytes.end());
+            }
+        }
+    }
     return data;
 }

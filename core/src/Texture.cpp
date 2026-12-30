@@ -6,9 +6,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <stdexcept>
+#include <vector>
 
 namespace {
 // Decoded pixels in CPU memory: tightly packed RGBA8 rows, top row first
@@ -20,17 +23,34 @@ struct PixelData {
     VkDeviceSize sizeBytes() const { return static_cast<VkDeviceSize>(width) * height * 4; }
 };
 
-PixelData loadPixels(const std::filesystem::path& path) {
+// The whole file, still compressed
+std::vector<std::byte> readBytes(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary | std::ios::ate);  // ate: open at the end
+    if (!file) {
+        throw std::runtime_error(std::format("Could not open image {}", path.string()));
+    }
+    std::vector<std::byte> bytes(static_cast<std::size_t>(file.tellg()));  // position = size
+    file.seekg(0);
+    file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return bytes;
+}
+
+// PNG/JPEG bytes -> raw pixels
+PixelData decodePixels(std::span<const std::byte> bytes) {
     int width    = 0;
     int height   = 0;
     int channels = 0;
 
     // STBI_rgb_alpha = 4
-    stbi_uc* raw = stbi_load(path.string().c_str(), &width, &height, &channels, STBI_rgb_alpha);
+    stbi_uc* raw = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(bytes.data()),
+                                         static_cast<int>(bytes.size()),
+                                         &width,
+                                         &height,
+                                         &channels,
+                                         STBI_rgb_alpha);
 
     if (raw == nullptr) {
-        const char* error_msg = stbi_failure_reason();
-        throw std::runtime_error(std::format("Error loadPixels: {}, {}", path.string(), error_msg));
+        throw std::runtime_error(std::format("Could not decode image: {}", stbi_failure_reason()));
     }
     PixelData data;
     data.pixels.reset(raw);
@@ -41,11 +61,15 @@ PixelData loadPixels(const std::filesystem::path& path) {
 }
 }  // namespace
 
+// From disk: read the file, then let the constructor below do the real work
 Texture::Texture(const GraphicsContext& pContext, const std::filesystem::path& pPath)
+    : Texture(pContext, readBytes(pPath)) {}
+
+Texture::Texture(const GraphicsContext& pContext, std::span<const std::byte> pBytes)
     : device(pContext.deviceHandle())
     , allocator(pContext.allocatorHandle()) {
-    // 1. Decode the file on the CPU
-    PixelData pixels = loadPixels(pPath);
+    // 1. Decode the image on the CPU
+    PixelData pixels = decodePixels(pBytes);
     size             = {pixels.width, pixels.height};
     // Halve until 1x1: e.g. 512x256 -> floor(log2(512)) + 1 = 10 levels
     mipLevels = static_cast<uint32_t>(std::floor(std::log2(std::max(size.width, size.height)))) + 1;

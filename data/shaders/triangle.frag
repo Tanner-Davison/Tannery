@@ -9,6 +9,12 @@ layout(location = 2) in vec3 fragNormal;
 layout(location = 0) out vec4 outColor;
 
 void main() {
-  // outColor = texture(texSampler, fragUV);
-  outColor = vec4(normalize(fragNormal) * 0.5 + 0.5, 1.0);
+  vec3 normal = normalize(fragNormal);
+  vec3 toLight = normalize(vec3(0.5, 1.0, -0.5));
+
+  float brightness = max(dot(normal, toLight), 0.0);
+  float ambient = 0.1;
+  vec3 color = texture(texSampler, fragUV).rgb;
+
+  outColor = vec4((color * (brightness + ambient)), 1.0);
 }

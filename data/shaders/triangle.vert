@@ -25,5 +25,5 @@ void main() {
   gl_Position = ubo.proj * ubo.view * obj.model * vec4(inPosition, 1.0);
   fragColor = inColor;
   fragUV = inUV;
-  fragNormal = inNormal;
+  fragNormal = mat3(obj.model) * inNormal;
 }

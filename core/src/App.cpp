@@ -1,6 +1,5 @@
 #include "App.hpp"
 
-#include "ModelLoader.hpp"
 #include "Profiling.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -13,17 +12,19 @@ namespace {
 // First indexed mesh: a quad. First triangle (0 -> 1 -> 2), second triangle (2 -> 3 -> 0)
 const float ZINDEX                      = 0.0f;
 const std::vector<Vertex> QUAD_VERTICES = {
-    // {pos}, {color}, {uv}
+    // clang-format off: keep Quad Vertices Aligned
+    // {pos}, {color}, {uv}, {normal}
     // World +Y is up on screen (proj flips Y), so the image's top row (v = 0) goes on y = +0.5
-    {{-0.5f, -0.5f, ZINDEX}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f}}, // 0 bottom-left
-    {{0.5f, -0.5f, ZINDEX},  {0.0f, 1.0f, 0.0f}, {1.0f, 1.0f}}, // 1 bottom-right
-    {{0.5f, 0.5f, ZINDEX},   {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}}, // 2 top-right
-    {{-0.5f, 0.5f, ZINDEX},  {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}}, // 3 top-left
-    {{0, -0.5, -0.5},        {1, 1, 0},          {0, 1}      },
-    {{0, -0.5, 0.5},         {0, 1, 1},          {1, 1}      },
-    {{0, 0.5, 0.5},          {1, 0, 1},          {1, 0}      },
-    {{0, 0.5, -0.5},         {1, 0.5, 0},        {0, 0}      },
+    {{-0.5f, -0.5f, ZINDEX}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f,0.0f,1.0f}}, // 0 bottom-left
+    {{0.5f, -0.5f, ZINDEX},  {0.0f, 1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f,0.0f,1.0f}}, // 1 bottom-right
+    {{0.5f, 0.5f, ZINDEX},   {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f,0.0f,1.0f}}, // 2 top-right
+    {{-0.5f, 0.5f, ZINDEX},  {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}, {0.0f,0.0f,1.0f}}, // 3 top-left
+    {{0, -0.5, -0.5},        {1, 1, 0},          {0, 1},{0.0f,0.0f,1.0f}      },
+    {{0, -0.5, 0.5},         {0, 1, 1},          {1, 1},{0.0f,0.0f,1.0f}      },
+    {{0, 0.5, 0.5},          {1, 0, 1},          {1, 0}, {0.0f,0.0f,1.0f}      },
+    {{0, 0.5, -0.5},         {1, 0.5, 0},        {0, 0}, {0.0f,0.0f,1.0f}      },
 };
+// clang-format on
 const std::vector<uint32_t> QUAD_INDICES = {0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4};
 }  // namespace
 
@@ -31,10 +32,10 @@ App::App(int width, int height, const char* title)
     : window(width, height, title)
     , context(window, title)
     , mesh(context, QUAD_VERTICES, QUAD_INDICES)
-    , avocadoMesh(context, loadModel(std::filesystem::path(MODEL_DIR) / "avocado.glb"))
     , texture(context, std::filesystem::path(TEXTURE_DIR) / "uv_checker.png")
     // , texture(context, std::filesystem::path(TEXTURE_DIR) / "shiny-silver-fabric.jpg")
     , sampler(context)
+    , avocado(context, sampler, std::filesystem::path(MODEL_DIR) / "avocado.glb")
     , material(context, texture, sampler)
     , renderer(context, window, material) {  // APP { ---------------------
 
@@ -57,11 +58,10 @@ App::App(int width, int height, const char* title)
              .material = &material,
              .model    = glm::translate(glm::mat4(1.0), glm::vec3(3.0f, 0.0f, 0.0f))},
             // Object 5: the avocado is only 0.06 units tall. Right to left: scale up, then move
-            {.mesh     = &avocadoMesh,
-             .material = &material,
+            {.mesh     = &avocado.getMesh(),
+             .material = &avocado.getMaterial(),
              .model    = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -0.3f, 0.0f))
-                       * glm::scale(glm::mat4(1.0f), glm::vec3(10.0f))}
-    });
+                       * glm::scale(glm::mat4(1.0f), glm::vec3(10.0f))}});
 
     // Restore the last run's speed/sensitivity (a missing file just gives the defaults)
     cameraController.applySettings(Settings::load(Settings::defaultPath()));

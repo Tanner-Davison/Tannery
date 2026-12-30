@@ -5,8 +5,10 @@ layout(set = 1, binding = 0) uniform sampler2D texSampler;
 
 layout(location = 0) in vec3 fragColor; // still passed through; unused now that we sample
 layout(location = 1) in vec2 fragUV;
+layout(location = 2) in vec3 fragNormal;
 layout(location = 0) out vec4 outColor;
 
 void main() {
-  outColor = texture(texSampler, fragUV);
+  // outColor = texture(texSampler, fragUV);
+  outColor = vec4(normalize(fragNormal) * 0.5 + 0.5, 1.0);
 }

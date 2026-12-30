@@ -46,7 +46,8 @@ set(SOURCES
     core/src/InputMap.cpp
     core/src/Settings.cpp
     core/src/GpuProfiler.cpp
-    core/src/ModelLoader.cpp)
+    core/src/ModelLoader.cpp
+    core/src/Model.cpp)
 
 set(SHADER_SOURCES data/shaders/triangle.vert data/shaders/triangle.frag)
 

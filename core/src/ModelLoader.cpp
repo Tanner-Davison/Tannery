@@ -73,8 +73,19 @@ MeshData loadModel(const std::filesystem::path& path) {
                                                           data.vertices[i].uv = value;
                                                       });
     }
+    // 7. Normals:
+    const auto normal = primitive.findAttribute("NORMAL");
+    if (normal != primitive.attributes.end()) {
+        const auto& normalAccessor = asset->accessors[normal->accessorIndex];
+        // No resize: the vertices already exist, this only fills in one more field
+        fastgltf::iterateAccessorWithIndex<glm::vec3>(asset.get(),
+                                                      normalAccessor,
+                                                      [&](glm::vec3 value, std::size_t i) {
+                                                          data.vertices[i].normal = value;
+                                                      });
+    }
 
-    // 7. Base color image: optional, still compressed (PNG/JPEG)
+    // 8. Base color image: optional, still compressed (PNG/JPEG)
     if (primitive.materialIndex.has_value()) {
         const auto& material = asset->materials[*primitive.materialIndex];
         if (material.pbrData.baseColorTexture.has_value()) {

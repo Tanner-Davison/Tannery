@@ -24,7 +24,8 @@ float sunVisibility() {
   vec3 spot = fragSunPos.xyz / fragSunPos.w;
   vec2 mapUV = spot.xy * 0.5 + 0.5; // clip space is -1..1, the map is 0..1
   float closest = texture(shadowMap, mapUV).r;
-  return spot.z > closest ? 0.0 : 1.0;
+  float bias = 0.001; // about 0.02 world units: stops a surface shadowing itself (acne)
+  return spot.z - bias > closest ? 0.0 : 1.0;
 }
 
 void main() {

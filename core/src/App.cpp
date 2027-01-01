@@ -52,23 +52,19 @@ App::App(int width, int height, const char* title)
              .material = &material,    // look: texture and shader
              .model    = glm::rotate(  // places it in the world (read inside out)
                  glm::translate(
-                     glm::mat4(1.0f),               // identity: no move, turn or scale
-                     glm::vec3(1.5f, 1.0f, 0.0f)),  // position: x right, y up, z toward camera
-                 glm::radians(-90.0f),              // turn amount (GLM wants radians)
-                 glm::vec3(1.0f, 0.5f, 0.3f))},     // hinge: X tilts, Y spins, Z rolls
-            //  Object 3
-            {.mesh     = &mesh,
-             .material = &material,
-             .model    = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -1.0f, 0.0f))},
-            // Object 4:
+                     glm::mat4(1.0f),                // identity: no move, turn or scale
+                     glm::vec3(1.5f, -0.4f, 0.0f)),  // position: x right, y up, z toward camera
+                 glm::radians(-90.0f),               // turn amount (GLM wants radians)
+                 glm::vec3(1.0f, 0.0f, 0.0f))},      // hinge: X tilts, Y spins, Z rolls
+            // Object 3:
             {.mesh     = &mesh,
              .material = &material,
              .model    = glm::translate(glm::mat4(1.0), glm::vec3(3.0f, 0.0f, 0.0f))},
-            // Object 5: the avocado is only 0.06 units tall. Right to left: scale up, then move
+            // Object 4: the avocado is only 0.06 units tall. Right to left: scale up, then move
             {.mesh     = &avocado.getMesh(),
              .material = &avocado.getMaterial(),
              .model =
-                 glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, -0.3f, 0.0f))
+                 glm::translate(glm::mat4(1.0f), glm::vec3(1.9f, -0.399f, 0.0f))
                  * glm::rotate(glm::mat4(1.0f), glm::radians(180.0f), glm::vec3(0.0f, 1.0f, 0.0f))
                  * glm::scale(glm::mat4(1.0f), glm::vec3(10.0f))}});
 

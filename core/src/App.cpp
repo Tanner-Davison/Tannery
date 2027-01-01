@@ -146,5 +146,6 @@ CameraUBO App::makeCamera() const {
     ubo.view = camera.viewMatrix();
     ubo.proj = glm::perspective(glm::radians(45.0f), renderer.aspectRatio(), 0.1f, 100.0f);
     ubo.proj[1][1] *= -1.0f;  // GLM assumes OpenGl (Y up in clip space); Vulkans Y points down
+    ubo.lightDirection = glm::vec4(glm::normalize(glm::vec3(0.5f, 1.0f, -0.5f)), 0.0f);
     return ubo;
 }

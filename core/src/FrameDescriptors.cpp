@@ -1,26 +1,28 @@
 #include "FrameDescriptors.hpp"
+
 #include "vk_enum_string_helper.h"
+
 #include <format>
 
 // function only exists in this implementation file
 namespace {
 void check(VkResult res, const char* what) {
     if (res != VK_SUCCESS) {
-        throw std::runtime_error(
-            std::format("{} failed. VkError: {}", what, string_VkResult(res)));
+        throw std::runtime_error(std::format("{} failed. VkError: {}", what, string_VkResult(res)));
     }
 }
-} // namespace
+}  // namespace
 
 FrameDescriptors::FrameDescriptors(const GraphicsContext& pContext, uint32_t pFrameCount)
     : device(pContext.deviceHandle()) {
     try {
-        // Layout: the SHAPE. Binding 0 is a uniform buffer, visibile to the vertex shader
+        // Layout: the SHAPE. Binding 0 is a uniform buffer, visibile to the vertex shader & Fragment shader
         VkDescriptorSetLayoutBinding bindingDescriptorLayout{};
         bindingDescriptorLayout.binding         = 0;
         bindingDescriptorLayout.descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         bindingDescriptorLayout.descriptorCount = 1;
-        bindingDescriptorLayout.stageFlags      = VK_SHADER_STAGE_VERTEX_BIT;
+        bindingDescriptorLayout.stageFlags      = VK_SHADER_STAGE_VERTEX_BIT
+                                                | VK_SHADER_STAGE_FRAGMENT_BIT;
 
         VkDescriptorSetLayoutCreateInfo layoutCreateInfo{};
         layoutCreateInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
@@ -45,9 +47,9 @@ FrameDescriptors::FrameDescriptors(const GraphicsContext& pContext, uint32_t pFr
 
         // 3. Sets: the INSTANCES, one per frame slot, all with the same layout
         std::vector<VkDescriptorSetLayout> layouts(pFrameCount, layout);
-        VkDescriptorSetAllocateInfo        allocDescriptorInfo{};
-        allocDescriptorInfo.sType          = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        allocDescriptorInfo.descriptorPool = pool;
+        VkDescriptorSetAllocateInfo allocDescriptorInfo{};
+        allocDescriptorInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        allocDescriptorInfo.descriptorPool     = pool;
         allocDescriptorInfo.descriptorSetCount = pFrameCount;
         allocDescriptorInfo.pSetLayouts        = layouts.data();
         sets.resize(pFrameCount);
@@ -56,12 +58,12 @@ FrameDescriptors::FrameDescriptors(const GraphicsContext& pContext, uint32_t pFr
 
         // 4. One persistently-mapped uniform buffer per slot; point set i at buffer i
         for (uint32_t i = 0; i < pFrameCount; ++i) {
-            buffers.push_back(std::make_unique<Buffer>(
-                pContext.allocatorHandle(),
-                sizeof(CameraUBO),
-                VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
-                VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT |
-                    VMA_ALLOCATION_CREATE_MAPPED_BIT));
+            buffers.push_back(
+                std::make_unique<Buffer>(pContext.allocatorHandle(),
+                                         sizeof(CameraUBO),
+                                         VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                                         VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT
+                                             | VMA_ALLOCATION_CREATE_MAPPED_BIT));
             VkDescriptorBufferInfo bufferInfo{};
             bufferInfo.buffer = buffers[i]->handle();
             bufferInfo.offset = 0;

@@ -174,6 +174,10 @@ CameraUBO App::makeCamera() const {
     ubo.lightDirection = glm::vec4(glm::normalize(glm::vec3(cos(angle), sin(angle), 0.3f)),
                                    std::max(static_cast<float>(sin(angle)), 0.0f));
 
+    // TEMPORARY: see the scene from the sun
+    // ubo.view = makeSunMatrix(glm::vec3(ubo.lightDirection));
+    // ubo.proj = glm::mat4(1.0f);
+    ubo.lightViewProj = makeSunMatrix(glm::vec3(ubo.lightDirection));
     return ubo;
 }
 

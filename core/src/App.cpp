@@ -13,6 +13,7 @@ namespace {
 const float ZINDEX                      = 0.0f;
 const std::vector<Vertex> QUAD_VERTICES = {
     // clang-format off: keep Quad Vertices Aligned
+  
     // {pos}, {color}, {uv}, {normal}
     // World +Y is up on screen (proj flips Y), so the image's top row (v = 0) goes on y = +0.5
     {{-0.5f, -0.5f, ZINDEX}, {1.0f, 0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f,0.0f,1.0f}}, // 0 bottom-left
@@ -48,7 +49,9 @@ App::App(int width, int height, const char* title)
             // Object 2:
             {.mesh     = &mesh,
              .material = &material,
-             .model    = glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, 1.0f, 0.0f))},
+             .model    = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, 1.0f, 0.0f)),
+                                     glm::radians(-90.0f),           // face
+                                     glm::vec3(1.0f, 0.0f, 0.0f))},  // axis to spin around
             //  Object 3
             {.mesh     = &mesh,
              .material = &material,
@@ -142,10 +145,41 @@ void App::run() {
 void App::fixedUpdate(float) {}
 
 CameraUBO App::makeCamera() const {
+    const float angle = static_cast<float>(glfwGetTime()) * 0.5f;  // half speed
+
     CameraUBO ubo{};
     ubo.view = camera.viewMatrix();
     ubo.proj = glm::perspective(glm::radians(45.0f), renderer.aspectRatio(), 0.1f, 100.0f);
     ubo.proj[1][1] *= -1.0f;  // GLM assumes OpenGl (Y up in clip space); Vulkans Y points down
-    ubo.lightDirection = glm::vec4(glm::normalize(glm::vec3(0.5f, 1.0f, -0.5f)), 0.0f);
+    ubo.lightDirection = glm::vec4(glm::normalize(glm::vec3(cos(angle), sin(angle), 0.3f)),
+                                   std::max(static_cast<float>(sin(angle)), 0.0f));
+
     return ubo;
 }
+
+/* 
+┌───────┬─────────────┬─────────────┬────────────────────────────┐
+│ Angle │ cos (our x) │ sin (our y) │         The sun is         │
+├───────┼─────────────┼─────────────┼────────────────────────────┤
+│ 0°    │ 1           │ 0           │ at the +X horizon: sunrise │
+├───────┼─────────────┼─────────────┼────────────────────────────┤
+│ 90°   │ 0           │ 1           │ overhead: noon             │
+├───────┼─────────────┼─────────────┼────────────────────────────┤
+│ 180°  │ -1          │ 0           │ at the -X horizon: sunset  │
+├───────┼─────────────┼─────────────┼────────────────────────────┤
+│ 270°  │ 0           │ -1          │ below the ground: night    │
+└───────┴─────────────┴─────────────┴────────────────────────────┘ 
+*/
+
+/* 
+ * sin(angle) is already the suns height
+┌────────┬────────────┬──────────────────┐
+│ Time   │ sin(angle) │ Strength we want │
+├────────┼────────────┼──────────────────┤
+│ noon   │ 1          │ 1, full sun      │
+├────────┼────────────┼──────────────────┤
+│ sunset │ 0          │ 0                │
+├────────┼────────────┼──────────────────┤
+│ night  │ negative   │ 0, not negative  │
+└────────┴────────────┴──────────────────┘ 
+*/

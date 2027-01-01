@@ -40,6 +40,7 @@ private:
     Window window;
     GraphicsContext context;
     Mesh mesh;
+    Mesh groundMesh;
     std::vector<RenderObject> objects;
     Texture texture;
     Sampler sampler;

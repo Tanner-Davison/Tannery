@@ -26,24 +26,44 @@ const std::vector<Vertex> QUAD_VERTICES = {
     {{0, 0.5, -0.5 },        {1, 0.5, 0},        {0, 0},       {1.0f,0.0f,0.0f}},
 };
 // clang-format on
-const std::vector<uint32_t> QUAD_INDICES = {0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4};
+const std::vector<uint32_t> QUAD_INDICES  = {0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4};
+const std::vector<Vertex> GROUND_VERTICES = {
+    // {pos}, {color}, {uv}, {normal}
+    {{-5.0f, 0.0f, 5.0f}, {1.0f, 1.0f, 1.0f}, {0.0f, 5.0f}, {0.0f, 1.0f, 0.0f}},   // 0 front-left
+    {{5.0f, 0.0f, 5.0f}, {1.0f, 1.0f, 1.0f}, {5.0f, 5.0f}, {0.0f, 1.0f, 0.0f}},    // 1 front-right
+    {{5.0f, 0.0f, -5.0f}, {1.0f, 1.0f, 1.0f}, {5.0f, 0.0f}, {0.0f, 1.0f, 0.0f}},   // 2 back-right
+    {{-5.0f, 0.0f, -5.0f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}},  // 3 back-left
+};
+const std::vector<uint32_t> GROUND_INDICES = {0, 1, 2, 2, 3, 0};
+
+glm::mat4 makeSunMatrix(const glm::vec3& toLight) {
+    const glm::vec3 center(0.0f, 0.0f, 0.0f);
+    const glm::vec3 eye  = center + toLight * 10.0f;
+    const glm::mat4 view = glm::lookAt(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
+    const glm::mat4 proj = glm::ortho(-8.0f, 8.0f, -8.0f, 8.0f, 0.1f, 20.0f);
+    return proj * view;
+};
 }  // namespace
 
 App::App(int width, int height, const char* title)
     : window(width, height, title)
     , context(window, title)
     , mesh(context, QUAD_VERTICES, QUAD_INDICES)
+    , groundMesh(context, GROUND_VERTICES, GROUND_INDICES)
     , texture(context, std::filesystem::path(TEXTURE_DIR) / "uv_checker.png")
     // , texture(context, std::filesystem::path(TEXTURE_DIR) / "shiny-silver-fabric.jpg")
     , sampler(context)
     , avocado(context, sampler, std::filesystem::path(MODEL_DIR) / "avocado.glb")
     , material(context, texture, sampler)
-    , renderer(context, window, material) {  // APP { ---------------------
-
+    , renderer(context, window, material) {
     // OBJECTS LIST
     objects.insert(
         objects.end(),
         {
+            // The ground, just under the lowest cross
+            {.mesh     = &groundMesh,
+             .material = &material,
+             .model    = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -0.9f, 0.0f))},
             // Object 1:
             {.mesh = &mesh, .material = &material},
             // Object 2:

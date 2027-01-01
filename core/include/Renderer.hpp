@@ -58,6 +58,7 @@ private:
 
     FrameDescriptors descriptors;
     Pipeline pipeline;
+    Pipeline shadowPipeline;  // depth only drawn from sun
     GpuProfiler
         gpuProfiler;  // GPU timestamp context; declared before commandBuffers, which borrow it
     CommandBuffers commandBuffers;

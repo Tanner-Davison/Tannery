@@ -29,6 +29,13 @@ Renderer::Renderer(const GraphicsContext& ctx, const Window& win, const Material
                swapchain->formatHandle().format,
                std::array{descriptors.layoutHandle(), mat.layoutHandle()},  // set 0, set 1
                depthImage->getDepthFormat())
+    , shadowPipeline(ctx.deviceHandle(),
+                     VkExtent2D{SHADOW_MAP_SIZE, SHADOW_MAP_SIZE},
+                     std::filesystem::path(SHADER_DIR) / "shadow.vert.spv",
+                     {},
+                     VK_FORMAT_UNDEFINED,
+                     std::array{descriptors.layoutHandle()},  // set 0 only
+                     shadowMap.getDepthFormat())
     , gpuProfiler(ctx)
     , commandBuffers(ctx.deviceHandle(),
                      ctx.queueFamilies(),

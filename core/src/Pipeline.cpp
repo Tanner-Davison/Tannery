@@ -45,8 +45,12 @@ Pipeline::Pipeline(VkDevice pDevice,
     vertStageInfo.pName  = "main";
 
     /* Frag Stage Info */
-    std::vector<char> fragCode = readFile(pFragPath);
-    VkShaderModule fragModule  = createShaderModule(this->device, fragCode);
+    const bool hasFragment    = !pFragPath.empty();
+    VkShaderModule fragModule = VK_NULL_HANDLE;
+    if (hasFragment) {
+        std::vector<char> fragCode = readFile(pFragPath);
+        fragModule                 = createShaderModule(this->device, fragCode);
+    };
     ShaderModuleGuard fragGuard{this->device, fragModule};
 
     VkPipelineShaderStageCreateInfo fragStageInfo{};  // Frag Struct
@@ -115,11 +119,12 @@ Pipeline::Pipeline(VkDevice pDevice,
                                         | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
     colorBlendAttachment.blendEnable    = VK_FALSE;
 
+    const uint32_t colorCount = pSurfaceFormat == VK_FORMAT_UNDEFINED ? 0 : 1;
     /*COLOR  BLENDING*/
     VkPipelineColorBlendStateCreateInfo colorBlending{};
     colorBlending.sType           = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
     colorBlending.logicOpEnable   = VK_FALSE;
-    colorBlending.attachmentCount = 1;
+    colorBlending.attachmentCount = colorCount;
     colorBlending.pAttachments    = &colorBlendAttachment;
 
     /* PUSH CONSTANT */
@@ -145,7 +150,7 @@ Pipeline::Pipeline(VkDevice pDevice,
     VkPipelineRenderingCreateInfo pipelineRenderingInfo{};
     pipelineRenderingInfo.sType                = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
     pipelineRenderingInfo.pNext                = nullptr;
-    pipelineRenderingInfo.colorAttachmentCount = 1;
+    pipelineRenderingInfo.colorAttachmentCount = colorCount;
     pipelineRenderingInfo.pColorAttachmentFormats = &colorFormat;
     pipelineRenderingInfo.depthAttachmentFormat   = pDepthFormat;
     pipelineRenderingInfo.stencilAttachmentFormat = VK_FORMAT_UNDEFINED;
@@ -167,7 +172,7 @@ Pipeline::Pipeline(VkDevice pDevice,
     VkGraphicsPipelineCreateInfo pipelineInfo{};
     pipelineInfo.sType               = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
     pipelineInfo.pNext               = &pipelineRenderingInfo;
-    pipelineInfo.stageCount          = 2;
+    pipelineInfo.stageCount          = hasFragment ? 2 : 1;
     pipelineInfo.pStages             = shaderStages;
     pipelineInfo.pVertexInputState   = &vertexInputInfo;
     pipelineInfo.pInputAssemblyState = &inputAssembly;

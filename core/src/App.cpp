@@ -47,11 +47,15 @@ App::App(int width, int height, const char* title)
             // Object 1:
             {.mesh = &mesh, .material = &material},
             // Object 2:
-            {.mesh     = &mesh,
-             .material = &material,
-             .model    = glm::rotate(glm::translate(glm::mat4(1.0f), glm::vec3(1.5f, 1.0f, 0.0f)),
-                                     glm::radians(-90.0f),           // face
-                                     glm::vec3(1.0f, 0.0f, 0.0f))},  // axis to spin around
+
+            {.mesh     = &mesh,        // shape: the vertices to draw
+             .material = &material,    // look: texture and shader
+             .model    = glm::rotate(  // places it in the world (read inside out)
+                 glm::translate(
+                     glm::mat4(1.0f),               // identity: no move, turn or scale
+                     glm::vec3(1.5f, 1.0f, 0.0f)),  // position: x right, y up, z toward camera
+                 glm::radians(-90.0f),              // turn amount (GLM wants radians)
+                 glm::vec3(1.0f, 0.5f, 0.3f))},     // hinge: X tilts, Y spins, Z rolls
             //  Object 3
             {.mesh     = &mesh,
              .material = &material,

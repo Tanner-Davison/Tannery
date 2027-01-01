@@ -19,6 +19,7 @@ Renderer::Renderer(const GraphicsContext& ctx, const Window& win, const Material
                                             window,
                                             ctx.queueFamilies()))
     , syncObjects(std::make_unique<SyncObjects>(ctx.deviceHandle(), swapchain->imageCountHandle()))
+    , shadowMap(ctx, VkExtent2D{SHADOW_MAP_SIZE, SHADOW_MAP_SIZE}, VK_IMAGE_USAGE_SAMPLED_BIT)
     , descriptors(ctx, SyncObjects::MAX_FRAMES_IN_FLIGHT)
     , depthImage(std::make_unique<DepthImage>(ctx, swapchain->extentHandle()))
     , pipeline(ctx.deviceHandle(),

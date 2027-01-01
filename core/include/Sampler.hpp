@@ -6,7 +6,10 @@
 // shared by many Textures.
 class Sampler {
   public:
-    explicit Sampler(const GraphicsContext& pContext);
+    // Defaults suit textures: smooth and tiling. The shadow map uses NEAREST + CLAMP_TO_BORDER.
+    explicit Sampler(const GraphicsContext& pContext,
+                     VkFilter               pFilter      = VK_FILTER_LINEAR,
+                     VkSamplerAddressMode   pAddressMode = VK_SAMPLER_ADDRESS_MODE_REPEAT);
 
     ~Sampler();
     // deleted copy and move

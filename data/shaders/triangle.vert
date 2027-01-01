@@ -3,6 +3,8 @@
 layout(binding = 0) uniform CameraUBO {
   mat4 view;
   mat4 proj;
+  vec4 lightDirection;
+  mat4 lightViewProj;
 } ubo;
 layout(push_constant) uniform ObjectPushConstants {
   mat4 model;
@@ -19,6 +21,7 @@ layout(location = 3) in vec3 inNormal;
 layout(location = 0) out vec3 fragColor;
 layout(location = 1) out vec2 fragUV;
 layout(location = 2) out vec3 fragNormal;
+layout(location = 3) out vec4 fragSunPos; // where the sun sees this point
 
 void main() {
   // right to left model= local to world, view= world to camera, proj= camera to clip
@@ -26,4 +29,6 @@ void main() {
   fragColor = inColor;
   fragUV = inUV;
   fragNormal = mat3(obj.model) * inNormal;
+  // the same math as shadow.vert, so both passes agree on every distance
+  fragSunPos = ubo.lightViewProj * obj.model * vec4(inPosition, 1.0);
 }

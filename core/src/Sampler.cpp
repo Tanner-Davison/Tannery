@@ -5,17 +5,20 @@
 #include <format>
 #include <stdexcept>
 
-Sampler::Sampler(const GraphicsContext& pContext) : device(pContext.deviceHandle()) {
+Sampler::Sampler(const GraphicsContext& pContext,
+                 VkFilter pFilter,
+                 VkSamplerAddressMode pAddressMode)
+    : device(pContext.deviceHandle()) {
     VkSamplerCreateInfo samplerInfo{};
     samplerInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    // Filtering: blend the 4 nearest pixels when magnified or minified (smooth, not blocky)
-    samplerInfo.magFilter = VK_FILTER_LINEAR;
-    samplerInfo.minFilter = VK_FILTER_LINEAR;
+    // Filtering: LINEAR blends the 4 nearest pixels (smooth), NEAREST reads exactly one
+    samplerInfo.magFilter = pFilter;
+    samplerInfo.minFilter = pFilter;
 
-    // Wrapping: UVs outside 0..1 tile the image
-    samplerInfo.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    samplerInfo.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    samplerInfo.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;  // 3D textures only, set for safety
+    // UVs outside 0..1: REPEAT tiles the image, CLAMP_TO_BORDER returns borderColor
+    samplerInfo.addressModeU = pAddressMode;
+    samplerInfo.addressModeV = pAddressMode;
+    samplerInfo.addressModeW = pAddressMode;  // 3D textures only, set for safety
 
     // Anisotropy: off until the samplerAnisotropy device feature is enabled
     samplerInfo.anisotropyEnable = VK_FALSE;
@@ -24,13 +27,16 @@ Sampler::Sampler(const GraphicsContext& pContext) : device(pContext.deviceHandle
     // Mips: LINEAR blends between two levels (trilinear). The sampler is shared by many
     // textures with different level counts, so don't cap maxLod: CLAMP_NONE lets the
     // image's own level count be the limit.
-    samplerInfo.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR;
+    samplerInfo.mipmapMode = pFilter == VK_FILTER_LINEAR ? VK_SAMPLER_MIPMAP_MODE_LINEAR
+                                                         : VK_SAMPLER_MIPMAP_MODE_NEAREST;
     samplerInfo.mipLodBias = 0.0f;
     samplerInfo.minLod     = 0.0f;
     samplerInfo.maxLod     = VK_LOD_CLAMP_NONE;
 
-    // Unused for this sampler; values match the {} zero-init, written out to be explicit
-    samplerInfo.borderColor             = VK_BORDER_COLOR_INT_OPAQUE_BLACK;  // CLAMP_TO_BORDER only
+    // CLAMP_TO_BORDER only. White is 1.0: in the shadow map, the farthest distance = never shadowed
+    samplerInfo.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
+
+    // Unused; values match the {} zero-init, written out to be explicit
     samplerInfo.compareEnable           = VK_FALSE;  // for shadow-map depth compares
     samplerInfo.compareOp               = VK_COMPARE_OP_ALWAYS;
     samplerInfo.unnormalizedCoordinates = VK_FALSE;  // UVs are 0..1, not pixel indices

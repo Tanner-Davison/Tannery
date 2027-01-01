@@ -14,6 +14,123 @@ void check(VkResult res, const char* what) {
         throw std::runtime_error(std::format("{} failed. VkError: {}", what, string_VkResult(res)));
     }
 }
+
+// The sun's pass: draws every object's depth, as seen from the sun, into the shadow map
+void recordShadowPass(VkCommandBuffer cmd,
+                      VkDescriptorSet frameSet,
+                      const ShadowPass& shadow,
+                      std::span<const RenderObject> objects) {
+    // 1. get the map ready to be drawn into
+    VkImageMemoryBarrier toDepth{};
+    toDepth.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    toDepth.oldLayout           = VK_IMAGE_LAYOUT_UNDEFINED;  // last frame's depths can go
+    toDepth.newLayout           = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    toDepth.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toDepth.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toDepth.image               = shadow.image;
+    toDepth.subresourceRange    = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
+    toDepth.srcAccessMask       = 0;
+    toDepth.dstAccessMask       = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT
+                                | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd,
+                         // wait for: the previous frame's shaders, which may still read the map
+                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         // before: this frame's depth tests
+                         VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT
+                             | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+                         0,
+                         0,
+                         nullptr,
+                         0,
+                         nullptr,
+                         1,
+                         &toDepth);
+
+    // 2. draw every object's depth
+    VkRenderingAttachmentInfo depthAttachment{};
+    depthAttachment.sType                   = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    depthAttachment.imageView               = shadow.view;
+    depthAttachment.imageLayout             = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+    depthAttachment.loadOp                  = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depthAttachment.storeOp                 = VK_ATTACHMENT_STORE_OP_STORE;  // read later
+    depthAttachment.clearValue.depthStencil = {1.0f, 0};                     // farthest
+
+    VkRenderingInfo renderingInfo{};
+    renderingInfo.sType                = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    renderingInfo.renderArea           = {{0, 0}, shadow.extent};
+    renderingInfo.layerCount           = 1;
+    renderingInfo.colorAttachmentCount = 0;  // the sun only saves depth
+    renderingInfo.pDepthAttachment     = &depthAttachment;
+
+    vkCmdBeginRendering(cmd, &renderingInfo);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, shadow.pipeline);
+
+    // set 0 holds lightViewProj; there is no set 1 because no texture is read
+    vkCmdBindDescriptorSets(cmd,
+                            VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            shadow.pipelineLayout,
+                            0,
+                            1,
+                            &frameSet,
+                            0,
+                            nullptr);
+
+    // the shadow map's size, not the window's
+    const VkViewport viewport{0.0f,
+                              0.0f,
+                              static_cast<float>(shadow.extent.width),
+                              static_cast<float>(shadow.extent.height),
+                              0.0f,
+                              1.0f};
+    const VkRect2D scissor{
+        {0, 0},
+        shadow.extent
+    };
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+
+    for (const auto& obj : objects) {
+        const VkBuffer vertexBuffer = obj.mesh->vertexBufferHandle();
+        const VkDeviceSize offset   = 0;
+        vkCmdBindVertexBuffers(cmd, 0, 1, &vertexBuffer, &offset);
+        vkCmdBindIndexBuffer(cmd, obj.mesh->indexBufferHandle(), 0, VK_INDEX_TYPE_UINT32);
+
+        const ObjectPushConstants pushConstant{obj.model};
+        vkCmdPushConstants(cmd,
+                           shadow.pipelineLayout,
+                           VK_SHADER_STAGE_VERTEX_BIT,
+                           0,
+                           sizeof(pushConstant),
+                           &pushConstant);
+        vkCmdDrawIndexed(cmd, obj.mesh->indexCount(), 1, 0, 0, 0);
+    }
+    vkCmdEndRendering(cmd);
+
+    // 3. get the map ready to be read by triangle.frag
+    VkImageMemoryBarrier toRead{};
+    toRead.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    toRead.oldLayout           = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;  // keeps the depths
+    toRead.newLayout           = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    toRead.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toRead.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    toRead.image               = shadow.image;
+    toRead.subresourceRange    = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, 0, 1};
+    toRead.srcAccessMask       = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    toRead.dstAccessMask       = VK_ACCESS_SHADER_READ_BIT;
+    vkCmdPipelineBarrier(cmd,
+                         // wait for: the sun's depth writes
+                         VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT
+                             | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+                         // before: the camera's fragment shader
+                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0,
+                         0,
+                         nullptr,
+                         0,
+                         nullptr,
+                         1,
+                         &toRead);
+}
 }  // namespace
 
 CommandBuffers::CommandBuffers(VkDevice pDevice,
@@ -66,6 +183,7 @@ VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
                                        VkPipelineLayout pipelineLayout,
                                        VkDescriptorSet frameSet,
                                        VkDescriptorSet materialSet,
+                                       const ShadowPass& shadow,
                                        std::span<const RenderObject> objects) {
     VkCommandBuffer cmd = commandBuffers.at(frameIndex);
     check(vkResetCommandBuffer(cmd, 0), "vkResetCommandBuffer");
@@ -76,6 +194,11 @@ VkCommandBuffer CommandBuffers::record(uint32_t frameIndex,
     check(vkBeginCommandBuffer(cmd, &beginInfo), "vkBeginCommandBuffer");
     {
         PROFILE_GPU_SCOPE(profileCtx, cmd, "gpu frame");
+
+        {
+            PROFILE_GPU_SCOPE(profileCtx, cmd, "shadow pass");
+            recordShadowPass(cmd, frameSet, shadow, objects);
+        }
 
         VkImageMemoryBarrier barrierBefore{};
         barrierBefore.sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;

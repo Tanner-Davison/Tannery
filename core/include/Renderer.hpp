@@ -7,6 +7,7 @@
 #include "MaterialDescriptors.hpp"
 #include "Pipeline.hpp"
 #include "RenderObject.hpp"
+#include "Sampler.hpp"
 #include "Swapchain.hpp"
 #include "swapchainSupport.hpp"
 #include "SyncObjects.hpp"
@@ -55,6 +56,7 @@ private:
     // Live for the whole program ( Nothing here depends on the window size )
     static constexpr uint32_t SHADOW_MAP_SIZE = 2048;  // pixels per side; bigger = sharper shadows
     DepthImage shadowMap;  // distances from the sun, sampled by triangle.frag
+    Sampler shadowSampler;  // one exact distance; outside the map = 1.0 (lit)
 
     FrameDescriptors descriptors;
     Pipeline pipeline;

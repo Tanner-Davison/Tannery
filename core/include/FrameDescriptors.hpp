@@ -1,12 +1,17 @@
 #pragma once
 #include "GraphicsContext.hpp"
+#include "Sampler.hpp"
 #include "UniformData.hpp"
 #include <memory>
 #include <vector>
 
+// Set 0: what every object in a frame shares. Binding 0 = CameraUBO, binding 1 = shadow map.
 class FrameDescriptors {
   public:
-    FrameDescriptors(const GraphicsContext& pContext, uint32_t pFrameCount);
+    FrameDescriptors(const GraphicsContext& pContext,
+                     uint32_t               pFrameCount,
+                     VkImageView            pShadowView,
+                     const Sampler&         pShadowSampler);
 
     // Removed copy and move constructors
     FrameDescriptors(const FrameDescriptors&)            = delete;

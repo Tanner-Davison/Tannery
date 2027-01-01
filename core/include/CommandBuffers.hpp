@@ -8,6 +8,15 @@
 #include <span>
 #include <vector>
 
+// What the sun's pass needs. Borrowed from Renderer, which owns and destroys the real objects.
+struct ShadowPass {
+    VkImage image                   = VK_NULL_HANDLE;  // for the barriers
+    VkImageView view                = VK_NULL_HANDLE;  // what we draw into
+    VkExtent2D extent               = {};              // size of the shadow map
+    VkPipeline pipeline             = VK_NULL_HANDLE;  // the depth-only recipe
+    VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;  // for set 0 and the model matrix
+};
+
 class CommandBuffers {
 public:
     // pProfileCtx: from GpuProfiler (nullptr when profiling is compiled out); must outlive this
@@ -33,6 +42,7 @@ public:
                            VkPipelineLayout pipelineLayout,
                            VkDescriptorSet frameSet,     // set 0: camera
                            VkDescriptorSet materialSet,  // set 1: texture + sampler
+                           const ShadowPass& shadow,     // the sun's pass, drawn first
                            std::span<const RenderObject> objects);
 
 private:

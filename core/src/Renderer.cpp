@@ -20,7 +20,11 @@ Renderer::Renderer(const GraphicsContext& ctx, const Window& win, const Material
                                             ctx.queueFamilies()))
     , syncObjects(std::make_unique<SyncObjects>(ctx.deviceHandle(), swapchain->imageCountHandle()))
     , shadowMap(ctx, VkExtent2D{SHADOW_MAP_SIZE, SHADOW_MAP_SIZE}, VK_IMAGE_USAGE_SAMPLED_BIT)
-    , descriptors(ctx, SyncObjects::MAX_FRAMES_IN_FLIGHT)
+    , shadowSampler(ctx, VK_FILTER_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER)
+    , descriptors(ctx,
+                  SyncObjects::MAX_FRAMES_IN_FLIGHT,
+                  shadowMap.getDepthImageView(),
+                  shadowSampler)
     , depthImage(std::make_unique<DepthImage>(ctx, swapchain->extentHandle()))
     , pipeline(ctx.deviceHandle(),
                swapchain->extentHandle(),
@@ -107,6 +111,13 @@ void Renderer::drawFrame(const CameraUBO& camera, std::span<const RenderObject> 
     VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
     {
         PROFILE_SCOPE("record commands");
+        const ShadowPass shadow{
+            .image          = shadowMap.getDepthImage(),
+            .view           = shadowMap.getDepthImageView(),
+            .extent         = {SHADOW_MAP_SIZE, SHADOW_MAP_SIZE},
+            .pipeline       = shadowPipeline.pipelineHandle(),
+            .pipelineLayout = shadowPipeline.pipelineLayoutHandle(),
+        };
         commandBuffer = commandBuffers.record(currentFrame,
                                               swapchain->imagesHandle()[imageIndex],
                                               swapchain->imageViewsHandle()[imageIndex],
@@ -117,6 +128,7 @@ void Renderer::drawFrame(const CameraUBO& camera, std::span<const RenderObject> 
                                               pipeline.pipelineLayoutHandle(),
                                               descriptors.setHandle(currentFrame),
                                               material.setHandle(),
+                                              shadow,
                                               objects);
     }
 

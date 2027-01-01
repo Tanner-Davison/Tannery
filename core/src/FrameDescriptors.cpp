@@ -2,6 +2,7 @@
 
 #include "vk_enum_string_helper.h"
 
+#include <array>
 #include <format>
 
 // function only exists in this implementation file
@@ -13,7 +14,10 @@ void check(VkResult res, const char* what) {
 }
 }  // namespace
 
-FrameDescriptors::FrameDescriptors(const GraphicsContext& pContext, uint32_t pFrameCount)
+FrameDescriptors::FrameDescriptors(const GraphicsContext& pContext,
+                                   uint32_t pFrameCount,
+                                   VkImageView pShadowView,
+                                   const Sampler& pShadowSampler)
     : device(pContext.deviceHandle()) {
     try {
         // Layout: the SHAPE. Binding 0 is a uniform buffer, visibile to the vertex shader & Fragment shader
@@ -24,24 +28,34 @@ FrameDescriptors::FrameDescriptors(const GraphicsContext& pContext, uint32_t pFr
         bindingDescriptorLayout.stageFlags      = VK_SHADER_STAGE_VERTEX_BIT
                                                 | VK_SHADER_STAGE_FRAGMENT_BIT;
 
+        // Binding 1 is the shadow map, read only by triangle.frag
+        VkDescriptorSetLayoutBinding shadowBinding{};
+        shadowBinding.binding         = 1;
+        shadowBinding.descriptorType  = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        shadowBinding.descriptorCount = 1;
+        shadowBinding.stageFlags      = VK_SHADER_STAGE_FRAGMENT_BIT;
+
+        const std::array bindings{bindingDescriptorLayout, shadowBinding};
+
         VkDescriptorSetLayoutCreateInfo layoutCreateInfo{};
         layoutCreateInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-        layoutCreateInfo.bindingCount = 1;
-        layoutCreateInfo.pBindings    = &bindingDescriptorLayout;
+        layoutCreateInfo.bindingCount = static_cast<uint32_t>(bindings.size());
+        layoutCreateInfo.pBindings    = bindings.data();
 
         check(vkCreateDescriptorSetLayout(this->device, &layoutCreateInfo, nullptr, &layout),
               "vkCreateDescriptorSetLayout");
 
-        // 2. Pool: where sets are allocated from (room for one UBO descriptor per frame slot)
-        VkDescriptorPoolSize poolSize{};
-        poolSize.type            = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        poolSize.descriptorCount = pFrameCount;
+        // 2. Pool: where sets are allocated from (room for one of each per frame slot)
+        const std::array<VkDescriptorPoolSize, 2> poolSizes{
+            {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, pFrameCount},
+             {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, pFrameCount}}
+        };
 
         VkDescriptorPoolCreateInfo poolInfo{};
         poolInfo.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         poolInfo.maxSets       = pFrameCount;
-        poolInfo.poolSizeCount = 1;
-        poolInfo.pPoolSizes    = &poolSize;
+        poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
+        poolInfo.pPoolSizes    = poolSizes.data();
         check(vkCreateDescriptorPool(this->device, &poolInfo, nullptr, &pool),
               "vkCreateDescriptorPool");
 
@@ -77,7 +91,28 @@ FrameDescriptors::FrameDescriptors(const GraphicsContext& pContext, uint32_t pFr
             write.descriptorType  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
             write.descriptorCount = 1;
             write.pBufferInfo     = &bufferInfo;
-            vkUpdateDescriptorSets(this->device, 1, &write, 0, nullptr);
+
+            // Every slot points at the same map: there is only one
+            VkDescriptorImageInfo shadowInfo{};
+            shadowInfo.sampler     = pShadowSampler.handle();
+            shadowInfo.imageView   = pShadowView;
+            shadowInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+
+            VkWriteDescriptorSet shadowWrite{};
+            shadowWrite.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            shadowWrite.dstSet          = sets[i];
+            shadowWrite.dstBinding      = 1;
+            shadowWrite.dstArrayElement = 0;
+            shadowWrite.descriptorType  = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            shadowWrite.descriptorCount = 1;
+            shadowWrite.pImageInfo      = &shadowInfo;
+
+            const std::array writes{write, shadowWrite};
+            vkUpdateDescriptorSets(this->device,
+                                   static_cast<uint32_t>(writes.size()),
+                                   writes.data(),
+                                   0,
+                                   nullptr);
         }
     } catch (...) {
         destroy();

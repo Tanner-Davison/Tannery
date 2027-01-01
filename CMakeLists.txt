@@ -49,7 +49,8 @@ set(SOURCES
     core/src/ModelLoader.cpp
     core/src/Model.cpp)
 
-set(SHADER_SOURCES data/shaders/triangle.vert data/shaders/triangle.frag)
+set(SHADER_SOURCES data/shaders/triangle.vert data/shaders/triangle.frag
+                   data/shaders/shadow.vert)
 
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/shaders") # Creates shaders folder in build
 

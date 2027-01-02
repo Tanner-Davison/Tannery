@@ -25,30 +25,34 @@ float sunVisibility(float facing) {
   vec3 spot = fragSunPos.xyz / fragSunPos.w;
   vec2 mapUV = spot.xy * 0.5 + 0.5; // clip space is -1..1, the map is 0..1
 
+  vec2 mapSize = vec2(textureSize(shadowMap, 0));
+
   // The bias stops a surface shadowing itself (acne). The more the light skims, the more the
-  // distance changes across one map pixel, so the bias grows with that slope.
-  // 0.0011 suits a 2048 map covering 16 units; retune it if either changes.
+  // distance changes across one map pixel, so the bias grows with that slope. A bigger map has
+  // smaller pixels, so it needs less. 3.0 suits a sun box 16 units wide and 20 deep.
   float c = max(facing, 0.05);
   float slope = sqrt(1.0 - c * c) / c; // tan(angle): 0 head-on, large when skimming
-  float bias = clamp(0.0011 * slope, 0.0005, 0.006);
+  float bias = clamp(3.0 * slope / mapSize.x, 1.0 / mapSize.x, 0.006);
 
-  // PCF: check nearby map pixels, then average the answers (never the distances).
-  // The outer pixels count by how much of them the 3x3 block covers, so the edge fades smoothly.
-  vec2 mapSize = vec2(textureSize(shadowMap, 0));
-  vec2 position = mapUV * mapSize - 0.5; // measured in map pixels, from pixel centers
-  vec2 corner = floor(position);
-  vec2 f = position - corner; // how far we are between two pixels, 0..1
+  // PCF: check the map pixels around this spot, then average the answers (never the distances).
+  // Closer pixels count more, fading to nothing 3 pixels away, so the edge has no visible steps.
+  vec2 position = mapUV * mapSize; // measured in map pixels
+  vec2 corner = floor(position - 0.5);
 
   float lit = 0.0;
-  for (int x = -1; x <= 2; ++x) {
-    float weightX = x == -1 ? 1.0 - f.x : (x == 2 ? f.x : 1.0);
-    for (int y = -1; y <= 2; ++y) {
-      float weightY = y == -1 ? 1.0 - f.y : (y == 2 ? f.y : 1.0);
-      float closest = texture(shadowMap, (corner + vec2(x, y) + 0.5) / mapSize).r;
-      lit += weightX * weightY * (spot.z - bias > closest ? 0.0 : 1.0);
+  float total = 0.0;
+  for (int x = -2; x <= 3; ++x) {
+    for (int y = -2; y <= 3; ++y) {
+      vec2 center = corner + vec2(x, y) + 0.5; // the middle of this map pixel
+      vec2 closeness = max(3.0 - abs(center - position), 0.0);
+      float weight = closeness.x * closeness.y;
+
+      float closest = texture(shadowMap, center / mapSize).r;
+      lit += weight * (spot.z - bias > closest ? 0.0 : 1.0);
+      total += weight;
     }
   }
-  return lit / 9.0; // the weights always add up to 3 x 3
+  return lit / total;
 }
 
 void main() {

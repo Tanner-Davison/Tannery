@@ -54,7 +54,7 @@ private:
     std::unique_ptr<DepthImage> depthImage;
 
     // Live for the whole program ( Nothing here depends on the window size )
-    static constexpr uint32_t SHADOW_MAP_SIZE = 2048;  // pixels per side; bigger = sharper shadows
+    static constexpr uint32_t SHADOW_MAP_SIZE = 4096;  // pixels per side; bigger = sharper shadows
     DepthImage shadowMap;  // distances from the sun, sampled by triangle.frag
     Sampler shadowSampler;  // one exact distance; outside the map = 1.0 (lit)
 

@@ -39,7 +39,9 @@ const std::vector<uint32_t> GROUND_INDICES = {0, 1, 2, 2, 3, 0};
 glm::mat4 makeSunMatrix(const glm::vec3& toLight) {
     const glm::vec3 center(0.0f, 0.0f, 0.0f);
     const glm::vec3 eye  = center + toLight * 10.0f;
-    const glm::mat4 view = glm::lookAt(eye, center, glm::vec3(0.0f, 1.0f, 0.0f));
+    // "Up" is Z, not Y: the sun passes almost straight overhead, where a Y up would make the
+    // whole map spin quickly and the shadow edges shimmer. The sun never points along Z.
+    const glm::mat4 view = glm::lookAt(eye, center, glm::vec3(0.0f, 0.0f, 1.0f));
     const glm::mat4 proj = glm::ortho(-8.0f, 8.0f, -8.0f, 8.0f, 0.1f, 20.0f);
     return proj * view;
 };
